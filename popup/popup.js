@@ -52,14 +52,42 @@ function keepNamesTogether(text) {
       : document.createTextNode(part));
 }
 
+// Symbols of the assessment levels (lib/assess.js). Colour is never the
+// only signal: each level also has a symbol, and the text says the rest.
+const SYMBOL = { good: "\u2713", warn: "!", bad: "\u2715", info: "" };
+
+// A short label after a value, e.g. "! 256-bit ECC", explained on hover.
+function renderTag(tag) {
+  const symbol = SYMBOL[tag.level];
+  return el("span", {
+    className: `tag tag-${tag.level}`,
+    title: tag.hint,
+    text: symbol ? `${symbol} ${tag.text}` : tag.text,
+  });
+}
+
 function renderDetails(section) {
   const rows = [];
-  for (const [term, value] of section.rows) {
+  for (const [term, value, tag] of section.rows) {
     // Cipher suite names have no spaces; keep them on one line.
     const nowrap = term === "Cipher suite" ? { className: "nowrap" } : {};
-    rows.push(el("dt", { text: term }), el("dd", nowrap, keepNamesTogether(value)));
+    const dd = el("dd", nowrap, keepNamesTogether(value));
+    if (tag) dd.append(" ", renderTag(tag));
+    rows.push(el("dt", { text: term }), dd);
   }
   return [el("h3", { text: section.title }), el("dl", {}, rows)];
+}
+
+// Confidentiality and Authentication, each with its level, explained on
+// hover.
+function renderSummary(summary) {
+  if (!summary.length) return null;
+  return el("div", { className: "assess" }, summary.map((item) =>
+    el("div", { className: `assess-row assess-${item.level}`, title: item.hint }, [
+      el("span", { className: "sym", "aria-hidden": "true", text: SYMBOL[item.level] }),
+      el("span", { className: "what", title: item.titleHint, text: item.title }),
+      el("span", { className: "value" }, keepNamesTogether(item.value)),
+    ])));
 }
 
 function renderPage(page) {
@@ -69,6 +97,7 @@ function renderPage(page) {
       el("img", { src: iconSrc(page.icon), alt: "" }),
       el("span", { className: "label", text: page.headline }),
     ]),
+    renderSummary(page.summary),
     ...page.sections.flatMap(renderDetails),
   ]);
 }

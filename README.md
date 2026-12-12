@@ -6,7 +6,7 @@ Firefox extension for checking post-quantum (PQC) readiness of TLS connections: 
   <img src="docs/screenshot.png" width="800" alt="TLSView popup on www.firefox.com: TLS 1.3 · hybrid post-quantum key exchange, X25519MLKEM768">
 </p>
 
-Only the key exchange is rated. Post-quantum key exchange is designed to protect the confidentiality of recorded traffic against a future quantum computer ("harvest now, decrypt later"). It does not protect authentication: signatures and certificates are not rated.
+The level and the toolbar icon rate the key exchange. Post-quantum key exchange is designed to protect the confidentiality of recorded traffic against a future quantum computer ("harvest now, decrypt later"). It does not protect authentication, which depends on the handshake signature and the certificate, so the popup assesses the two separately, as **Confidentiality** and **Authentication**.
 
 Terms follow RFC 9794: *traditional* (not post-quantum), *post-quantum* (PQ) and *PQ/T hybrid* (a post-quantum and a traditional algorithm combined). TLSView calls a PQ/T hybrid key exchange *hybrid post-quantum*; both names mean the same.
 
@@ -104,7 +104,22 @@ TLS 1.0 is the lowest version Firefox can use. SSL 2.0 and SSL 3.0 cannot be ena
 
 ## Popup
 
-**This page** shows the page's own connection, in four sections. Only the key exchange is rated; everything else is shown, not rated.
+**This page** shows the page's own connection: the level, a summary of **Confidentiality** and **Authentication**, and the details in four sections. Short labels after a value, such as `✓ Post-quantum` or `! 256-bit ECC`, mark the values that set the summary.
+
+### Confidentiality and Authentication
+
+| Mark | Meaning | Confidentiality (key exchange) | Authentication (signature and certificate) |
+|---|---|---|---|
+| ✓ green | Post-quantum | ML-KEM hybrid or pure ML-KEM | Not shown yet: it needs the keys of the whole certificate chain, which TLSView does not check |
+| no mark, grey | No known risk today, or not determined | Not determined | Traditional signature (ECDSA P-384 or P-521, RSA-PSS, RSA PKCS#1); ML-DSA signature; RSA key transport |
+| ! amber | A risk today | Any traditional key exchange, TLS 1.2 or 1.3 | ECDSA P-256 signature |
+| ✕ red | Broken or deprecated by a published standard | No HTTPS; TLS 1.0 or 1.1 (RFC 8996); RSA key transport, which has no forward secrecy | No HTTPS; certificate error overridden; SHA-1 signature (RFC 9155); MD5 and SHA-1 signature of TLS 1.0 and 1.1 (RFC 8996) |
+
+Hovering a line, or a label in the details, shows the reason in one or two sentences, with its source.
+
+Why a traditional key exchange is amber but a traditional signature is grey: traffic recorded today can be decrypted once a quantum computer exists, so a traditional key exchange is a risk already. A signature can only be forged during a connection, so a quantum computer cannot impersonate a server in a connection that is over. ECDSA P-256 is amber because 256-bit elliptic curves are not in NSA's CNSA suites (CNSA 1.0, released in 2016, allows only P-384 for ECDSA) and NSA's advisory *Immediate Actions to Push Toward Post-Quantum* (2 December 2026) asks to flag them in cryptographic inventories. Red is used only where a published standard deprecates something; P-256 is not called broken.
+
+### Details
 
 | Section | Row | Content |
 |---|---|---|
@@ -125,7 +140,7 @@ TLS 1.0 is the lowest version Firefox can use. SSL 2.0 and SSL 3.0 cannot be ena
 
 **Root added to this computer.** A chain ending in a root added locally (by you, by enterprise policy or by security software) means either a private PKI, such as an intranet, or TLS interception, such as an inspection proxy or antivirus HTTPS scanning. TLSView cannot tell which, so it shows a neutral note with the root's common name, without changing the icon. With interception, everything shown describes the connection to the proxy, not to the site: a proxy without ML-KEM shows a traditional key exchange even when the site offers a hybrid one. A public site whose root is not built into Firefox is being intercepted.
 
-**Copy report** puts a plain-text report of what the popup shows on the clipboard: the page's details, any warnings, and every TLS setup with its origins and counts, plus the time (UTC) and the Firefox and TLSView versions. Use it to record a check, for example in a ticket or next to a cryptographic inventory. The report is only copied; TLSView sends it nowhere.
+**Copy report** puts a plain-text report of what the popup shows on the clipboard: Confidentiality and Authentication with their reasons, the page's details, any warnings, and every TLS setup with its origins and counts, plus the time (UTC) and the Firefox and TLSView versions. Use it to record a check, for example in a ticket or next to a cryptographic inventory. The report is only copied; TLSView sends it nowhere.
 
 ## Development
 
@@ -148,6 +163,7 @@ npm run build    # packages the extension into web-ext-artifacts/
 - Late responses from an earlier page of the same origin are counted for the current page.
 - A link that starts a download instead of opening a page replaces the tab's record with the download's response. The popup then shows the download's connection (same origin) or `The page itself was not seen` (another origin) until the page is reloaded.
 - A response served from Firefox's cache shows the TLS details of the connection that originally fetched it.
+- Authentication is assessed from the handshake signature and Firefox's certificate verification. The keys of the certificate chain (intermediate and root CAs) are not checked, so a post-quantum signature is not shown as green.
 - TLS 1.3 session resumption and 0-RTT early data reuse a secret from an earlier handshake, and 0-RTT data has no forward secrecy. Firefox does not tell extensions whether either was used.
 
 ## Privacy
@@ -164,6 +180,10 @@ TLSView collects and transmits no data. Each tab's record is kept in `storage.se
 | ML-KEM | [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) |
 | ML-DSA | [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) |
 | PQ/T hybrid groups for TLS 1.3 | [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024) |
+| Hybrid key exchange design in TLS 1.3 | [RFC 9954](https://www.rfc-editor.org/rfc/rfc9954) |
+| MD5 and SHA-1 signature deprecation in TLS 1.2 | [RFC 9155](https://www.rfc-editor.org/rfc/rfc9155) |
+| CNSA 2.0 | [NSA announcement](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/3148990/) |
+| NSA advisory of 2 December 2026 | *Immediate Actions to Push Toward Post-Quantum* (PP-26-4956), NSA |
 | Pure ML-KEM groups for TLS 1.3 | [draft-ietf-tls-mlkem](https://datatracker.ietf.org/doc/draft-ietf-tls-mlkem/) |
 | TLS Supported Groups registry | [IANA](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8) |
 | X25519 | [RFC 7748](https://www.rfc-editor.org/rfc/rfc7748) |

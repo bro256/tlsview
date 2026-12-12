@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newTabState, recordResponse } from "../lib/tabstate.js";
 import { buildView, protocolLabel, referenceLabel, plural } from "../lib/view.js";
+import * as assess from "../lib/assess.js";
 
 const TLS13 = { state: "secure", protocolVersion: "TLSv1.3", cipherSuite: "TLS_AES_128_GCM_SHA256" };
 const PQT = {
@@ -17,8 +18,11 @@ const TLS12 = {
 };
 const INSECURE = { state: "insecure" };
 
-// All rows of the page section, in order, across its sub-sections.
-const rows = (v) => v.page.sections.flatMap((section) => section.rows);
+// All rows of the page section, in order, across its sub-sections, as
+// [term, value]; labels after values are tested separately (tagOf).
+const rows = (v) => v.page.sections.flatMap((section) => section.rows.map(([term, value]) => [term, value]));
+const tagOf = (v, term) => v.page.sections.flatMap((s) => s.rows).find((r) => r[0] === term)?.[2] ?? null;
+const withoutTags = (sections) => sections.map((s) => ({ ...s, rows: s.rows.map(([term, value]) => [term, value]) }));
 
 function tab(rows) {
   const s = newTabState();
@@ -58,7 +62,14 @@ test("page section for a hybrid post-quantum page", () => {
   assert.equal(v.page.icon, "icons/step-pqt.svg");
   assert.equal(v.page.level, "tls13-hybrid");
   assert.equal(v.page.headline, "TLS 1.3 · hybrid post-quantum key exchange");
-  assert.deepEqual(v.page.sections, [
+  assert.deepEqual(v.page.summary.map((s) => [s.title, s.level, s.value]), [
+    ["Confidentiality", "good", "Post-quantum: ML-KEM hybrid"],
+    ["Authentication", "warn", "Traditional: 256-bit ECC (ECDSA P-256)"],
+  ]);
+  assert.equal(v.page.summary[0].titleHint, assess.CONFIDENTIALITY_HINT);
+  assert.deepEqual(tagOf(v, "Key exchange"), { level: "good", text: "Post-quantum", hint: v.page.summary[0].hint });
+  assert.deepEqual(tagOf(v, "Signature scheme"), { level: "warn", text: "256-bit ECC", hint: v.page.summary[1].hint });
+  assert.deepEqual(withoutTags(v.page.sections), [
     { title: "Connection", rows: [
       ["Protocol", "TLS 1.3"],
       ["Cipher suite", "TLS_AES_128_GCM_SHA256"],
@@ -222,7 +233,10 @@ test("signature scheme: IANA name, Firefox name and type", () => {
     CERT_OK,
   ]);
   assert.deepEqual(auth({ ...TRAD13, signatureSchemeName: "RSA-PKCS1-SHA1MD5" }), [
-    ["Signature scheme", "RSA-PKCS1-SHA1MD5"],
+    ["Signature scheme", "RSA-PKCS1-SHA1MD5", {
+      level: "bad", text: "MD5 and SHA-1",
+      hint: "TLS 1.0 and 1.1 sign with MD5 and SHA-1 combined; both protocols are deprecated by RFC 8996 (March 2021).",
+    }],
     ["Type", "Traditional"],
     CERT_OK,
   ]);

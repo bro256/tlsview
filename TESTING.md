@@ -55,6 +55,22 @@ Shown for the page itself, not rated.
 
 Firefox gets a site's ECH key from its DNS HTTPS record. Without DNS over HTTPS, whether that record can be read depends on the operating system and DNS server; on Windows 10, Firefox does not query it from the system DNS. If ECH is never used, turn on DNS over HTTPS (Settings → Privacy & Security), restart Firefox and retry.
 
+## Confidentiality and Authentication
+
+The two summary lines under the headline. Hover each line for its reason, and the words Confidentiality and Authentication for what they mean.
+
+| URL | Requires | Expected |
+|---|---|---|
+| https://pq.cloudflareresearch.com/ | – | **Confidentiality:** `✓ Post-quantum: ML-KEM hybrid`, and `✓ Post-quantum` after the key exchange. **Authentication** follows the signature scheme: `! Traditional: 256-bit ECC (ECDSA P-256)` for `ecdsa_secp256r1_sha256`, grey `Traditional: …` otherwise. |
+| https://test.openquantumsafe.org:6024/ | certificate exception, `enable_mlkem1024` | **Confidentiality:** `✓ Post-quantum: ML-KEM`. **Authentication:** `✕ Certificate error overridden: not trusted`. |
+| https://tls-v1-2.badssl.com:1012/ | – | **Confidentiality:** `! Not post-quantum: …` with the group, and `! Not post-quantum` after the key exchange |
+| https://static-rsa.badssl.com/ | – | **Confidentiality:** `✕ No forward secrecy: RSA key transport`. **Authentication:** grey `Traditional: RSA key transport`. |
+| https://tls-v1-0.badssl.com:1010/ | `enable-deprecated` | **Confidentiality:** `✕ Deprecated protocol: TLS 1.0`. **Authentication:** `✕ MD5 and SHA-1 signature`, unless the server uses RSA key transport. |
+| http://http.badssl.com/ | – | Both lines `✕ None: plain HTTP` |
+| https://expired.badssl.com/ | certificate exception | **Authentication:** `✕ Certificate error overridden: expired or not yet valid` |
+
+**Copy report** starts with both lines, each followed by its reason, and the labels appear in brackets after their values, e.g. `[! 256-bit ECC]`.
+
 ## Certificate errors
 
 Firefox shows a warning page for these sites. Choose **Advanced → Accept the Risk and Continue**, check, then remove the exception (Settings → Privacy & Security → View Certificates → Servers).
