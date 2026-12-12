@@ -137,6 +137,8 @@ h2 .count { text-transform: none; letter-spacing: 0; font-weight: 400; font-vari
 .assess-row:last-child { border-bottom-left-radius: 5px; }
 .assess-row + .assess-row { border-top: 1px solid var(--line); }
 .assess-row .sym { font-weight: 700; text-align: center; }
+/* Hover texts: a help cursor shows where there is one. */
+.assess-row, .assess-row .what, dd.has-hint, .tag { cursor: help; }
 .assess-row .what { font-weight: 600; }
 .assess-good { border-left-color: var(--good-line); }
 .assess-good .sym { color: var(--good-line); }

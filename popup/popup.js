@@ -72,7 +72,12 @@ function renderDetails(section) {
     // Cipher suite names have no spaces; keep them on one line.
     const nowrap = term === "Cipher suite" ? { className: "nowrap" } : {};
     const dd = el("dd", nowrap, keepNamesTogether(value));
-    if (tag) dd.append(" ", renderTag(tag));
+    if (tag) {
+      // The whole value explains itself on hover, not only the label.
+      dd.title = tag.hint;
+      dd.classList.add("has-hint");
+      dd.append(" ", renderTag(tag));
+    }
     rows.push(el("dt", { text: term }), dd);
   }
   return [el("h3", { text: section.title }), el("dl", {}, rows)];
