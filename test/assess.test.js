@@ -171,25 +171,25 @@ test("authentication with the chain's keys: green only for an all ML-DSA chain",
 });
 
 test("chain key rows", () => {
-  assert.deepEqual(chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).map((r) => r.slice(0, 2)), [
+  assert.deepEqual(chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).map((r) => [r.term, r.value]), [
     ["Server key", "EC P-384"],
     ["Intermediate key", "EC P-256"],
     ["Root key", "RSA 4096, built into Firefox"],
   ]);
   const tagged = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"]));
-  assert.deepEqual([tagged[1][2].level, tagged[1][2].text], ["warn", "P-256 CA key"]);
-  assert.equal(tagged[0].length, 2);
+  assert.deepEqual([tagged[1].tag.level, tagged[1].tag.text], ["warn", "P-256 CA key"]);
+  assert.equal(tagged[0].tag, undefined);
   const local = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "ec-p256"], false));
-  assert.equal(local[2][1], "EC P-256, added to this computer");
-  assert.deepEqual([local[1][2].level, local[2][2].level], ["info", "info"]);
-  assert.match(local[1][2].hint, /Chrome Root Store; this chain ends in a root added to this computer\.$/);
+  assert.equal(local[2].value, "EC P-256, added to this computer");
+  assert.deepEqual([local[1].tag.level, local[2].tag.level], ["info", "info"]);
+  assert.match(local[1].tag.hint, /Chrome Root Store; this chain ends in a root added to this computer\.$/);
 
   // A server key on P-256 is covered by its signature, not labelled here.
-  assert.equal(chainKeyRows(chained("ECDSA-P256-SHA256", ["ec-p256", "rsa-4096"]))[0].length, 2);
+  assert.equal(chainKeyRows(chained("ECDSA-P256-SHA256", ["ec-p256", "rsa-4096"]))[0].tag, undefined);
 
-  assert.deepEqual(chainKeyRows(main({ ...TLS13, keaGroupName: "x25519" })), [["Chain keys", "not reported"]]);
+  assert.deepEqual(chainKeyRows(main({ ...TLS13, keaGroupName: "x25519" })), [{ term: "Chain keys", value: "not reported" }]);
   assert.deepEqual(chainKeyRows(chained("ECDSA-P256-SHA256", ["ec-p256", "rsa-4096"], true, { isUntrusted: true })),
-    [["Chain keys", "Not determined: no verified chain"]]);
+    [{ term: "Chain keys", value: "Not determined: no verified chain" }]);
 });
 
 test("chain hover texts are one or two full sentences", () => {
@@ -197,7 +197,7 @@ test("chain hover texts are one or two full sentences", () => {
     authenticationOf(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).hint,
     authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "ml-dsa-87"])).hint,
     authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "rsa-4096"])).hint,
-    chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"], false))[1][2].hint,
+    chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"], false))[1].tag.hint,
   ];
   for (const hint of hints) {
     assert.match(hint, /^[A-Z0-9].*\.$/, hint);

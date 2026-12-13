@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GROUPS, FIREFOX_SPECIAL } from "../lib/groups.js";
-import { classifyGroup, isRsaKeyTransport, forwardSecrecy, recordProtection, signatureKind, signatureIanaName } from "../lib/classify.js";
+import {
+  classifyGroup, isRsaKeyTransport, forwardSecrecy, recordProtection, cipherSuiteParts, signatureKind, signatureIanaName,
+} from "../lib/classify.js";
 
 // Every name getKeaGroupName() in Firefox can return (nsNSSCallbacks.cpp),
 // and the expected mode.
@@ -153,4 +155,19 @@ test("signature schemes map to IANA names", () => {
   for (const [firefox, iana] of Object.entries(cases)) assert.equal(signatureIanaName(firefox), iana, firefox);
   assert.equal(signatureIanaName("RSA-PKCS1-SHA1MD5"), null);
   assert.equal(signatureIanaName("unknown signature"), null);
+});
+
+test("cipher suite parts", () => {
+  assert.deepEqual(cipherSuiteParts("TLS_AES_128_GCM_SHA256"), { keyExchange: null, authentication: null, hash: "SHA-256" });
+  assert.deepEqual(cipherSuiteParts("TLS_CHACHA20_POLY1305_SHA256"), { keyExchange: null, authentication: null, hash: "SHA-256" });
+  assert.deepEqual(cipherSuiteParts("TLS_AES_256_GCM_SHA384"), { keyExchange: null, authentication: null, hash: "SHA-384" });
+  assert.deepEqual(cipherSuiteParts("TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"), { keyExchange: "ECDHE", authentication: "RSA", hash: "SHA-256" });
+  assert.deepEqual(cipherSuiteParts("TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256"), { keyExchange: "ECDHE", authentication: "ECDSA", hash: "SHA-256" });
+  assert.deepEqual(cipherSuiteParts("TLS_DHE_RSA_WITH_AES_256_GCM_SHA384"), { keyExchange: "DHE", authentication: "RSA", hash: "SHA-384" });
+  assert.deepEqual(cipherSuiteParts("TLS_RSA_WITH_AES_128_CBC_SHA"), { keyExchange: "RSA key transport", authentication: "RSA", hash: "SHA-1" });
+  // Not known: another key exchange, another cipher, or not a name.
+  assert.equal(cipherSuiteParts("TLS_ECDH_RSA_WITH_AES_128_GCM_SHA256"), null);
+  assert.equal(cipherSuiteParts("TLS_ECDHE_RSA_WITH_CAMELLIA_128_CBC_SHA256"), null);
+  assert.equal(cipherSuiteParts("TLS_SM4_GCM_SM3"), null);
+  assert.equal(cipherSuiteParts(undefined), null);
 });

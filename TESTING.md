@@ -140,6 +140,8 @@ Report the result of each check, including when a group is `not reported`, so RE
 
 ## Behaviour
 
+- **Hover texts:** on https://www.firefox.com/, hover each value in the details. **Protocol**, **Cipher suite**, **AEAD** and **Forward secrecy** explain themselves. **Key exchange** and **Signature scheme** show only the IANA name, and their hover text ends with Firefox's name (`Firefox: mlkem768x25519`, `Firefox: ECDSA-P256-SHA256`). A value with a label shows the label's reason in the same hover text. On https://tls-v1-2.badssl.com:1012/, the **Cipher suite** hover shows the key exchange, authentication, record protection and key derivation on four lines. **Copy report** still shows Firefox's names in brackets.
+
 - **Access to all sites:** in `about:addons`, click TLSView, open the **Permissions and data** tab (**Permissions** in some versions) and turn off **Access your data for all websites**. Click the TLSView icon: the popup asks for access. Click **Allow access to all sites**: the popup closes, and Firefox's prompt is visible and works (it may ignore clicks for about a second). Click **Allow**, reload the page and open the popup: it shows the TLS details. Repeat and click **Deny** instead: the popup asks again.
 
 - **Warning:** on a page whose resources come from servers with different setups, the icon shows the corner mark when any setup is on a lower level, and the popup and tooltip name the lower levels.

@@ -20,9 +20,9 @@ const INSECURE = { state: "insecure" };
 
 // All rows of the page section, in order, across its sub-sections, as
 // [term, value]; labels after values are tested separately (tagOf).
-const rows = (v) => v.page.sections.flatMap((section) => section.rows.map(([term, value]) => [term, value]));
-const tagOf = (v, term) => v.page.sections.flatMap((s) => s.rows).find((r) => r[0] === term)?.[2] ?? null;
-const withoutTags = (sections) => sections.map((s) => ({ ...s, rows: s.rows.map(([term, value]) => [term, value]) }));
+const rows = (v) => v.page.sections.flatMap((section) => section.rows.map(({ term, value }) => [term, value]));
+const tagOf = (v, term) => v.page.sections.flatMap((s) => s.rows).find((r) => r.term === term)?.tag ?? null;
+const withoutTags = (sections) => sections.map((s) => ({ ...s, rows: s.rows.map(({ term, value }) => [term, value]) }));
 
 function tab(rows) {
   const s = newTabState();
@@ -77,12 +77,12 @@ test("page section for a hybrid post-quantum page", () => {
       ["AEAD", "Yes"],
     ] },
     { title: "Key exchange", rows: [
-      ["Key exchange", "X25519MLKEM768 (Firefox: mlkem768x25519)"],
+      ["Key exchange", "X25519MLKEM768"],
       ["Type", "PQ/T hybrid: X25519 (traditional) + ML-KEM-768 (post-quantum), RFC 10024"],
       ["Forward secrecy", "Yes"],
     ] },
     { title: "Authentication", rows: [
-      ["Signature scheme", "ecdsa_secp256r1_sha256 (Firefox: ECDSA-P256-SHA256)"],
+      ["Signature scheme", "ecdsa_secp256r1_sha256"],
       ["Type", "Traditional"],
       ["Certificate", "Verified by Firefox"],
       ["Chain keys", "not reported"],
@@ -204,7 +204,7 @@ test("HSTS row", () => {
 
 test("ECH row", () => {
   const row = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/")
-    .page.sections.flatMap((x) => x.rows).find(([t]) => t === "ECH")[1];
+    .page.sections.flatMap((x) => x.rows).find((r) => r.term === "ECH").value;
   assert.equal(row({ ...TRAD13, usedEch: true }), "Used");
   assert.equal(row({ ...TRAD13, usedEch: false }), "Not used");
   assert.equal(row(TRAD13), "not reported");
@@ -228,9 +228,10 @@ const CHAIN_NOT_REPORTED = ["Chain keys", "not reported"];
 
 test("signature scheme: IANA name, Firefox name and type", () => {
   const auth = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/")
-    .page.sections.find((x) => x.title === "Authentication").rows;
+    .page.sections.find((x) => x.title === "Authentication").rows
+    .map(({ term, value, tag }) => (tag ? [term, value, tag] : [term, value]));
   assert.deepEqual(auth({ ...TRAD13, signatureSchemeName: "ML-DSA-65" }), [
-    ["Signature scheme", "mldsa65 (Firefox: ML-DSA-65)"],
+    ["Signature scheme", "mldsa65"],
     ["Type", "Post-quantum: ML-DSA, FIPS 204"],
     CERT_OK,
     CHAIN_NOT_REPORTED,
@@ -264,7 +265,7 @@ test("RSA key transport has no handshake signature", () => {
     cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256",
   };
   const v = buildView(tab([["main_frame", "https://a.example/", rsa]]), "https://a.example/");
-  assert.deepEqual(v.page.sections.find((x) => x.title === "Authentication").rows, [
+  assert.deepEqual(v.page.sections.find((x) => x.title === "Authentication").rows.map(({ term, value }) => [term, value]), [
     ["Signature scheme", "None: RSA key transport has no handshake signature"],
     CERT_OK,
     CHAIN_NOT_REPORTED,
@@ -337,9 +338,61 @@ test("origins are listed most responses first", () => {
 
 test("TLS 1.2 ECDSA: the Type row says the scheme names only the hash", () => {
   const type = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/")
-    .page.sections.find((x) => x.title === "Authentication").rows.find((r) => r[0] === "Type")[1];
+    .page.sections.find((x) => x.title === "Authentication").rows.find((r) => r.term === "Type").value;
   assert.equal(type({ ...TLS12, signatureSchemeName: "ECDSA-P256-SHA256" }),
     "Traditional (TLS 1.2: ECDSA with SHA-256 on the server key's curve)");
   assert.equal(type({ ...TLS12, signatureSchemeName: "RSA-PSS-SHA256" }), "Traditional");
   assert.equal(type({ ...TRAD13, signatureSchemeName: "ECDSA-P256-SHA256" }), "Traditional");
+});
+
+// Hover texts and Firefox's names of the details rows.
+test("rows: hover texts and Firefox's names", () => {
+  const rowsOf = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/")
+    .page.sections.flatMap((x) => x.rows);
+  const get = (info, term) => rowsOf(info).find((r) => r.term === term);
+
+  // Firefox's name moves out of the value; it is kept only when it differs.
+  assert.equal(get(PQT, "Key exchange").firefox, "mlkem768x25519");
+  assert.equal(get(TRAD13, "Key exchange").firefox, undefined);
+  assert.deepEqual([get(PQT, "Signature scheme").value, get(PQT, "Signature scheme").firefox],
+    ["ecdsa_secp256r1_sha256", "ECDSA-P256-SHA256"]);
+  assert.equal(get({ ...TRAD13, signatureSchemeName: "RSA-PKCS1-SHA1MD5" }, "Signature scheme").firefox, undefined);
+
+  assert.match(get(PQT, "Protocol").hint, /^The current version of TLS \(RFC 9846\)\./);
+  assert.match(get(TLS12, "Protocol").hint, /^TLS 1\.2 \(RFC 5246\)\./);
+  assert.equal(get({ ...TLS12, protocolVersion: "TLSv1.1" }, "Protocol").hint, "TLS 1.1, deprecated by RFC 8996 (March 2021).");
+
+  assert.equal(get(PQT, "Cipher suite").hint,
+    "A TLS 1.3 cipher suite names only the record protection, AES-128-GCM, and the hash used with HKDF, SHA-256. The key exchange and the signature are negotiated separately.");
+  assert.equal(get(TLS12, "Cipher suite").hint, [
+    "Key exchange: ECDHE (ephemeral elliptic-curve Diffie-Hellman).",
+    "Authentication: RSA signature.",
+    "Record protection: AES-128-GCM.",
+    "Key derivation: TLS 1.2 PRF with SHA-256.",
+  ].join("\n"));
+  assert.match(get({ ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384" }, "Cipher suite").hint,
+    /\nKey derivation: TLS 1\.2 PRF with SHA-384\.$/);
+  assert.match(get({ ...TLS12, protocolVersion: "TLSv1", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" }, "Cipher suite").hint,
+    /\nRecord protection: AES-128-CBC \+ HMAC-SHA1\.\nKey derivation: TLS 1\.0 PRF, with MD5 and SHA-1 combined\.$/);
+  const rsa = { state: "secure", protocolVersion: "TLSv1.2", cipherSuite: "TLS_RSA_WITH_AES_128_CBC_SHA" };
+  assert.equal(get(rsa, "Cipher suite").hint, [
+    "Key exchange: RSA key transport.",
+    "Authentication: RSA, by decrypting the premaster secret.",
+    "Record protection: AES-128-CBC + HMAC-SHA1.",
+    "Key derivation: TLS 1.2 PRF with SHA-256.",
+  ].join("\n"));
+  assert.equal(get({ ...TLS13, cipherSuite: "TLS_SM4_GCM_SM3" }, "Cipher suite").hint, undefined);
+
+  assert.match(get(PQT, "AEAD").hint, /^Authenticated encryption with associated data/);
+  assert.match(get(rsa, "AEAD").hint, /^CBC encryption with a separate HMAC, applied MAC-then-encrypt\./);
+  assert.match(get(PQT, "Forward secrecy").hint, /^The key exchange is ephemeral/);
+  assert.match(get(rsa, "Forward secrecy").hint, /^The client encrypts the premaster secret/);
+  assert.equal(get(NO_GROUP, "Forward secrecy").hint, undefined);
+
+  // Every hover text is made of full sentences.
+  for (const info of [PQT, TLS12, rsa]) {
+    for (const r of rowsOf(info).filter((x) => x.hint)) {
+      for (const line of r.hint.split("\n")) assert.match(line, /^[A-Z].*\.$/, line);
+    }
+  }
 });

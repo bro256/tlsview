@@ -56,29 +56,37 @@ function keepNamesTogether(text) {
 // only signal: each level also has a symbol, and the text says the rest.
 const SYMBOL = { good: "\u2713", warn: "!", bad: "\u2715", info: "" };
 
-// A short label after a value, e.g. "! 256-bit ECC", explained on hover.
+// A short label after a value, e.g. "! 256-bit ECC". Its reason is in the
+// hover text of the whole value (rowHint).
 function renderTag(tag) {
   const symbol = SYMBOL[tag.level];
   return el("span", {
     className: `tag tag-${tag.level}`,
-    title: tag.hint,
     text: symbol ? `${symbol} ${tag.text}` : tag.text,
   });
 }
 
+// Hover text of a details row, one part per line: what the value means,
+// the reason for its label, and Firefox's own name. Empty if none.
+function rowHint(row) {
+  return [row.hint, row.tag?.hint, row.firefox && `Firefox: ${row.firefox}`]
+    .filter(Boolean).join("\n");
+}
+
 function renderDetails(section) {
   const rows = [];
-  for (const [term, value, tag] of section.rows) {
+  for (const row of section.rows) {
     // Cipher suite names have no spaces; keep them on one line.
-    const nowrap = term === "Cipher suite" ? { className: "nowrap" } : {};
-    const dd = el("dd", nowrap, keepNamesTogether(value));
-    if (tag) {
-      // The whole value explains itself on hover, not only the label.
-      dd.title = tag.hint;
+    const nowrap = row.term === "Cipher suite" ? { className: "nowrap" } : {};
+    const dd = el("dd", nowrap, keepNamesTogether(row.value));
+    if (row.tag) dd.append(" ", renderTag(row.tag));
+    // The whole value explains itself on hover, not only the label.
+    const hint = rowHint(row);
+    if (hint) {
+      dd.title = hint;
       dd.classList.add("has-hint");
-      dd.append(" ", renderTag(tag));
     }
-    rows.push(el("dt", { text: term }), dd);
+    rows.push(el("dt", { text: row.term }), dd);
   }
   return [el("h3", { text: section.title }), el("dl", {}, rows)];
 }
