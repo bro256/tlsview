@@ -69,6 +69,15 @@ The two summary lines under the headline. Hover each line for its reason, and th
 | http://http.badssl.com/ | – | Both lines `✕ None: plain HTTP` |
 | https://expired.badssl.com/ | certificate exception | **Authentication:** `✕ Certificate error overridden: expired or not yet valid` |
 
+### Chain keys
+
+| Check | Expected |
+|---|---|
+| Any public https site | **Server key**, **Intermediate key**(s) and **Root key** with key types; the root ends in `, built into Firefox`. Compare with the certificate viewer (padlock → Connection secure → More information → View Certificate), which shows each certificate's public key algorithm and size or curve. |
+| A site whose chain has an ECDSA P-256 intermediate | `! P-256 CA key` after that intermediate. **Authentication:** `! … · P-256 CA key in chain`. |
+| A site with a certificate from your own CA (test profile with its root imported, see "Root added to this computer") and a P-256 CA key | Grey `P-256 CA key` label; **Authentication** not changed by it; root ends in `, added to this computer`. |
+| https://expired.badssl.com/ (certificate exception) | `Chain keys: Not determined: no verified chain` |
+
 **Copy report** starts with both lines, each followed by its reason, and the labels appear in brackets after their values, e.g. `[! 256-bit ECC]`.
 
 ## Certificate errors

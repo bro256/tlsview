@@ -1,0 +1,85 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { keyOf, chainKeysOf, keyLabel, isPostQuantumKey } from "../lib/certkeys.js";
+
+// One certificate per key type, made by test/fixtures/make-certs.py and
+// checked with "openssl x509 -text". Firefox gives rawDER as an array of
+// numbers; keyOf() accepts that or a typed array.
+const CERTS = JSON.parse(readFileSync(new URL("./fixtures/certs.json", import.meta.url)));
+const der = (name) => [...Buffer.from(CERTS[name], "base64")];
+
+test("reads the key type of each certificate", () => {
+  const expected = {
+    "ec-p256": { type: "ec", curve: "P-256" },
+    "ec-p384": { type: "ec", curve: "P-384" },
+    "ec-p521": { type: "ec", curve: "P-521" },
+    "ec-secp256k1": { type: "ec", curve: null },
+    "rsa-2048": { type: "rsa", bits: 2048 },
+    "rsa-3072": { type: "rsa", bits: 3072 },
+    "rsa-4096": { type: "rsa", bits: 4096 },
+    "rsa-pss-2048": { type: "rsa", bits: 2048 },
+    "ed25519": { type: "Ed25519" },
+    "ed448": { type: "Ed448" },
+    "x25519": { type: "unknown", oid: "1.3.101.110" },
+    "ml-dsa-44": { type: "ML-DSA-44" },
+    "ml-dsa-65": { type: "ML-DSA-65" },
+    "ml-dsa-87": { type: "ML-DSA-87" },
+  };
+  for (const [name, key] of Object.entries(expected)) assert.deepEqual(keyOf(der(name)), key, name);
+  assert.deepEqual(keyOf(Uint8Array.from(der("ec-p384"))), { type: "ec", curve: "P-384" });
+});
+
+test("anything that is not a well-formed certificate gives unknown, never an error", () => {
+  const unreadable = { type: "unknown", oid: null };
+  const good = der("rsa-2048");
+  assert.deepEqual(keyOf([]), unreadable);
+  assert.deepEqual(keyOf([0x30]), unreadable);
+  assert.deepEqual(keyOf([0x04, 0x00]), unreadable);
+  assert.deepEqual(keyOf(good.slice(0, good.length - 300)), unreadable); // truncated
+  assert.deepEqual(keyOf(good.slice(0, 200)), unreadable);
+  assert.deepEqual(keyOf([0x30, 0x84, 0xff, 0xff, 0xff, 0xff]), unreadable); // length past the end
+  assert.deepEqual(keyOf([0x30, 0x81, 0x05, 1, 2, 3, 4, 5]), unreadable);   // non-minimal length
+  assert.deepEqual(keyOf(undefined), unreadable);
+  assert.deepEqual(keyOf("not bytes"), unreadable);
+  // Every truncation of a real certificate is handled.
+  const p256 = der("ec-p256");
+  for (let n = 0; n < p256.length; n++) assert.equal(keyOf(p256.slice(0, n)).type, "unknown", String(n));
+});
+
+test("labels", () => {
+  assert.equal(keyLabel({ type: "ec", curve: "P-256" }), "EC P-256");
+  assert.equal(keyLabel({ type: "ec", curve: null }), "EC, other curve");
+  assert.equal(keyLabel({ type: "rsa", bits: 4096 }), "RSA 4096");
+  assert.equal(keyLabel({ type: "ML-DSA-65" }), "ML-DSA-65");
+  assert.equal(keyLabel({ type: "Ed25519" }), "Ed25519");
+  assert.equal(keyLabel({ type: "unknown", oid: "1.3.101.110" }), "Unknown key type (1.3.101.110)");
+  assert.equal(keyLabel({ type: "unknown", oid: null }), "Could not be read");
+  assert.equal(isPostQuantumKey({ type: "ML-DSA-87" }), true);
+  assert.equal(isPostQuantumKey({ type: "ec", curve: "P-384" }), false);
+});
+
+const cert = (name, isBuiltInRoot = false) => ({ subject: "CN=x", rawDER: der(name), isBuiltInRoot });
+
+test("chain roles, from server to root", () => {
+  const chain = chainKeysOf({ certificates: [cert("ec-p384"), cert("ec-p256"), cert("rsa-4096", true)] });
+  assert.deepEqual(chain, [
+    { role: "server", key: { type: "ec", curve: "P-384" }, builtInRoot: false },
+    { role: "intermediate", key: { type: "ec", curve: "P-256" }, builtInRoot: false },
+    { role: "root", key: { type: "rsa", bits: 4096 }, builtInRoot: true },
+  ]);
+  assert.deepEqual(chainKeysOf({ certificates: [cert("ec-p256"), cert("ec-p384")] }).map((c) => c.role),
+    ["server", "root"]);
+  // Only the keys are kept, never the certificates.
+  assert.ok(!JSON.stringify(chain).includes("rawDER"));
+});
+
+test("no verified chain: no chain keys", () => {
+  const two = [cert("ec-p256"), cert("rsa-4096", true)];
+  assert.equal(chainKeysOf({ certificates: [cert("ec-p256")] }), null);
+  assert.equal(chainKeysOf({}), null);
+  assert.equal(chainKeysOf({ certificates: [{ subject: "CN=x" }, cert("rsa-4096", true)] }), null);
+  for (const flag of ["isUntrusted", "isDomainMismatch", "isNotValidAtThisTime"]) {
+    assert.equal(chainKeysOf({ certificates: two, [flag]: true }), null, flag);
+  }
+});

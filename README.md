@@ -110,14 +110,14 @@ TLS 1.0 is the lowest version Firefox can use. SSL 2.0 and SSL 3.0 cannot be ena
 
 | Mark | Meaning | Confidentiality (key exchange) | Authentication (signature and certificate) |
 |---|---|---|---|
-| ✓ green | Post-quantum | ML-KEM hybrid or pure ML-KEM | Not shown yet: it needs the keys of the whole certificate chain, which TLSView does not check |
-| no mark, grey | No known risk today, or not determined | Not determined | Traditional signature (ECDSA P-384 or P-521, RSA-PSS, RSA PKCS#1); ML-DSA signature; RSA key transport |
-| ! amber | A risk today | Any traditional key exchange, TLS 1.2 or 1.3 | ECDSA P-256 signature |
+| ✓ green | Post-quantum | ML-KEM hybrid or pure ML-KEM | ML-DSA handshake signature, and every key in the certificate chain is ML-DSA |
+| no mark, grey | No known risk today, or not determined | Not determined | Traditional signature (ECDSA P-384 or P-521, RSA-PSS, RSA PKCS#1); ML-DSA signature with traditional keys in the chain; RSA key transport |
+| ! amber | A risk today | Any traditional key exchange, TLS 1.2 or 1.3 | ECDSA P-256 signature; an ECDSA P-256 CA key (intermediate or root) in a chain to a root built into Firefox |
 | ✕ red | Broken or deprecated by a published standard | No HTTPS; TLS 1.0 or 1.1 (RFC 8996); RSA key transport, which has no forward secrecy | No HTTPS; certificate error overridden; SHA-1 signature (RFC 9155); MD5 and SHA-1 signature of TLS 1.0 and 1.1 (RFC 8996) |
 
 Hovering a line, or a label in the details, shows the reason in one or two sentences, with its source.
 
-Why a traditional key exchange is amber but a traditional signature is grey: traffic recorded today can be decrypted once a quantum computer exists, so a traditional key exchange is a risk already. A signature can only be forged during a connection, so a quantum computer cannot impersonate a server in a connection that is over. ECDSA P-256 is amber because 256-bit elliptic curves are not in NSA's CNSA suites (CNSA 1.0, released in 2016, allows only P-384 for ECDSA) and NSA's advisory *Immediate Actions to Push Toward Post-Quantum* (2 December 2026) asks to flag them in cryptographic inventories. Red is used only where a published standard deprecates something; P-256 is not called broken.
+Why a traditional key exchange is amber but a traditional signature is grey: traffic recorded today can be decrypted once a quantum computer exists, so a traditional key exchange is a risk already. A signature can only be forged during a connection, so a quantum computer cannot impersonate a server in a connection that is over. ECDSA P-256 is amber because 256-bit elliptic curves are not in NSA's CNSA suites (CNSA 1.0, released in 2016, allows only P-384 for ECDSA) and NSA's advisory *Immediate Actions to Push Toward Post-Quantum* (2 December 2026) asks to flag them in cryptographic inventories. A P-256 CA key is amber because Chrome [intends to stop trusting](https://blog.google/security/keeping-https-connections-safe-in-chrome/) CA keys using ECDSA P-256 from 15 March 2027 (announced 3 December 2026). Chrome's rule covers chains to roots in the Chrome Root Store, so for a chain ending in a root added to this computer, such as an enterprise PKI, the key is labelled in grey and does not change the summary. Red is used only where a published standard deprecates something; P-256 is not called broken.
 
 ### Details
 
@@ -132,6 +132,7 @@ Why a traditional key exchange is amber but a traditional signature is grey: tra
 | | Forward secrecy | `Yes` for an ephemeral key exchange: ECDHE or DHE cipher suites in TLS 1.2 and earlier, and every TLS 1.3 connection Firefox makes. TLS 1.3 also allows PSK-only resumption (`psk_ke`) without forward secrecy, but Firefox resumes sessions only with `psk_dhe_ke`. `No` for RSA key transport. |
 | Authentication | Signature scheme | Signature scheme the server used in the handshake (CertificateVerify in TLS 1.3, ServerKeyExchange in TLS 1.2): IANA name, and Firefox's name. Not the certificate's key or its CA signature. `None` for RSA key transport, which has no handshake signature. A resumed session has no new signature; Firefox reports the scheme of the original handshake. |
 | | Type | `Traditional` (RSA, ECDSA) or `Post-quantum` (ML-DSA, FIPS 204) |
+| | Server key, Intermediate key, Root key | Public key type of each certificate in the chain Firefox verified, server first: `EC P-256`, `EC P-384`, `EC P-521`, `RSA 2048` (with its size), `Ed25519`, `Ed448` or `ML-DSA-44/65/87`. Read from each certificate's SubjectPublicKeyInfo (RFC 5280); the root also says whether it is built into Firefox. A P-256 CA key is labelled `! P-256 CA key`. `Chain keys: Not determined` after an overridden certificate error, when Firefox reports no verified chain. |
 | | Certificate | Firefox's verification result, not TLSView's: `Verified by Firefox`, or the error that was overridden with an exception (not trusted, not valid for this host name, expired or not yet valid). When the chain ends in a root added to this computer rather than one built into Firefox, the root's common name is added, e.g. `Verified by Firefox, through a root added to this computer: Contoso Root CA`. |
 | Extensions and headers | ECH | Encrypted Client Hello: `Used` if the server accepted it, otherwise `Not used` |
 | | HSTS | The `Strict-Transport-Security` header as sent and checked with Firefox's parsing rules, or whether Firefox already knew the site as HSTS (preload list or an earlier visit) |
@@ -163,12 +164,13 @@ npm run build    # packages the extension into web-ext-artifacts/
 - Late responses from an earlier page of the same origin are counted for the current page.
 - A link that starts a download instead of opening a page replaces the tab's record with the download's response. The popup then shows the download's connection (same origin) or `The page itself was not seen` (another origin) until the page is reloaded.
 - A response served from Firefox's cache shows the TLS details of the connection that originally fetched it.
-- Authentication is assessed from the handshake signature and Firefox's certificate verification. The keys of the certificate chain (intermediate and root CAs) are not checked, so a post-quantum signature is not shown as green.
+- Chain keys describe the chain Firefox built. Another browser can build a different chain to a different root for the same certificate, for example through a cross-signed CA.
+- Chain keys are read for the page itself, not for the other responses in the tab.
 - TLS 1.3 session resumption and 0-RTT early data reuse a secret from an earlier handshake, and 0-RTT data has no forward secrecy. Firefox does not tell extensions whether either was used.
 
 ## Privacy
 
-TLSView collects and transmits no data. Each tab's record is kept in `storage.session`, which Firefox holds in memory and never writes to disk. Only origins are stored, with a response count: no paths, query strings or fragments, so the popup and the copied report stay safe to share. Of the page's certificate chain, only the root's common name is kept, and only when the root was added to this computer; it can name your organisation or security software, so check it before sharing a screenshot or report. A record is deleted when its tab closes, and all records when Firefox closes.
+TLSView collects and transmits no data. Each tab's record is kept in `storage.session`, which Firefox holds in memory and never writes to disk. Only origins are stored, with a response count: no paths, query strings or fragments, so the popup and the copied report stay safe to share. Of the page's certificate chain, only the key type of each certificate is kept, and the root's common name when the root was added to this computer; that name can identify your organisation or security software, so check it before sharing a screenshot or report. The certificates themselves are not stored. A record is deleted when its tab closes, and all records when Firefox closes.
 
 ## References
 
@@ -179,6 +181,10 @@ TLSView collects and transmits no data. Each tab's record is kept in `storage.se
 | PQ/T hybrid terminology | [RFC 9794](https://www.rfc-editor.org/rfc/rfc9794) |
 | ML-KEM | [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) |
 | ML-DSA | [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) |
+| ML-DSA in X.509 certificates | [RFC 9881](https://www.rfc-editor.org/rfc/rfc9881) |
+| X.509 certificates | [RFC 5280](https://www.rfc-editor.org/rfc/rfc5280) |
+| EC and EdDSA keys in X.509 | [RFC 5480](https://www.rfc-editor.org/rfc/rfc5480), [RFC 8410](https://www.rfc-editor.org/rfc/rfc8410) |
+| Chrome's P-256 CA key plan | [Keeping HTTPS Connections Safe in Chrome](https://blog.google/security/keeping-https-connections-safe-in-chrome/), 3 December 2026 |
 | PQ/T hybrid groups for TLS 1.3 | [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024) |
 | Hybrid key exchange design in TLS 1.3 | [RFC 9954](https://www.rfc-editor.org/rfc/rfc9954) |
 | MD5 and SHA-1 signature deprecation in TLS 1.2 | [RFC 9155](https://www.rfc-editor.org/rfc/rfc9155) |

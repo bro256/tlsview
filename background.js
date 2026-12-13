@@ -142,9 +142,11 @@ browser.webRequest.onHeadersReceived.addListener(
     let info;
     try {
       info = await orTimeout(
-        // The certificate chain only for the page itself (lib/certroot.js).
+        // The certificate chain, with each certificate's DER encoding, only
+        // for the page itself (lib/certroot.js, lib/certkeys.js).
         browser.webRequest.getSecurityInfo(details.requestId, {
           certificateChain: details.type === "main_frame",
+          rawDER: details.type === "main_frame",
         }),
         SECURITY_INFO_TIMEOUT_MS,
       );

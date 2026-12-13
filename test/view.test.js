@@ -85,6 +85,7 @@ test("page section for a hybrid post-quantum page", () => {
       ["Signature scheme", "ecdsa_secp256r1_sha256 (Firefox: ECDSA-P256-SHA256)"],
       ["Type", "Traditional"],
       ["Certificate", "Verified by Firefox"],
+      ["Chain keys", "not reported"],
     ] },
     { title: "Extensions and headers", rows: [
       ["ECH", "Not used"],
@@ -142,7 +143,7 @@ test("page section for plain HTTP and for an unknown key exchange", () => {
 
   const unknown = buildView(tab([["main_frame", "https://a.example/", NO_GROUP]]), "https://a.example/");
   assert.equal(unknown.page.icon, "icons/step-unknown.svg");
-  assert.deepEqual(rows(unknown).map((r) => r[0]), ["Protocol", "Cipher suite", "Encryption", "AEAD", "Key exchange", "Forward secrecy", "Signature scheme", "Certificate", "ECH", "HSTS"]);
+  assert.deepEqual(rows(unknown).map((r) => r[0]), ["Protocol", "Cipher suite", "Encryption", "AEAD", "Key exchange", "Forward secrecy", "Signature scheme", "Certificate", "Chain keys", "ECH", "HSTS"]);
   assert.deepEqual(rows(unknown)[4], ["Key exchange", "not reported"]);
   assert.deepEqual(rows(unknown)[5], ["Forward secrecy", "not determined"]);
 });
@@ -223,6 +224,7 @@ test("RSA key transport: key exchange row", () => {
 });
 
 const CERT_OK = ["Certificate", "Verified by Firefox"];
+const CHAIN_NOT_REPORTED = ["Chain keys", "not reported"];
 
 test("signature scheme: IANA name, Firefox name and type", () => {
   const auth = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/")
@@ -231,6 +233,7 @@ test("signature scheme: IANA name, Firefox name and type", () => {
     ["Signature scheme", "mldsa65 (Firefox: ML-DSA-65)"],
     ["Type", "Post-quantum: ML-DSA, FIPS 204"],
     CERT_OK,
+    CHAIN_NOT_REPORTED,
   ]);
   assert.deepEqual(auth({ ...TRAD13, signatureSchemeName: "RSA-PKCS1-SHA1MD5" }), [
     ["Signature scheme", "RSA-PKCS1-SHA1MD5", {
@@ -239,14 +242,17 @@ test("signature scheme: IANA name, Firefox name and type", () => {
     }],
     ["Type", "Traditional"],
     CERT_OK,
+    CHAIN_NOT_REPORTED,
   ]);
   assert.deepEqual(auth({ ...TRAD13, signatureSchemeName: "unknown signature" }), [
     ["Signature scheme", "unknown signature"],
     CERT_OK,
+    CHAIN_NOT_REPORTED,
   ]);
   assert.deepEqual(auth({ ...TRAD13, signatureSchemeName: undefined }), [
     ["Signature scheme", "not reported"],
     CERT_OK,
+    CHAIN_NOT_REPORTED,
   ]);
 });
 
@@ -261,6 +267,7 @@ test("RSA key transport has no handshake signature", () => {
   assert.deepEqual(v.page.sections.find((x) => x.title === "Authentication").rows, [
     ["Signature scheme", "None: RSA key transport has no handshake signature"],
     CERT_OK,
+    CHAIN_NOT_REPORTED,
   ]);
 });
 

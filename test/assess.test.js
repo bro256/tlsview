@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { newTabState, recordResponse } from "../lib/tabstate.js";
 import { summarize } from "../lib/ladder.js";
 import {
-  confidentialityOf, authenticationOf, keyExchangeTag, signatureTag,
+  confidentialityOf, authenticationOf, keyExchangeTag, signatureTag, chainKeyRows,
   CONFIDENTIALITY_HINT, AUTHENTICATION_HINT,
 } from "../lib/assess.js";
 
@@ -119,5 +120,87 @@ test("every hover text is one or two full sentences", () => {
     assert.ok(!hint.includes("\u2014"), hint);
     const sentences = hint.split(/\.\s(?=[A-Z])/).length;
     assert.ok(sentences <= 2, hint);
+  }
+});
+
+// Certificate chains, with real certificates per key type
+// (test/fixtures/make-certs.py).
+const CERTS = JSON.parse(readFileSync(new URL("./fixtures/certs.json", import.meta.url)));
+const cert = (name, isBuiltInRoot = false) =>
+  ({ subject: "CN=x", rawDER: [...Buffer.from(CERTS[name], "base64")], isBuiltInRoot });
+const chained = (signatureSchemeName, names, builtIn = true, extra = {}) => main({
+  ...TLS13, keaGroupName: "mlkem768x25519", signatureSchemeName, ...extra,
+  certificates: names.map((n, i) => cert(n, builtIn && i === names.length - 1)),
+});
+
+test("authentication with the chain's keys: P-256 CA keys", () => {
+  const p384 = authenticationOf(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"]));
+  assert.deepEqual([p384.level, p384.value], ["warn", "Traditional: ECDSA P-384 · P-256 CA key in chain"]);
+  assert.match(p384.hint, /^In the chain Firefox built, a CA certificate has an ECDSA P-256 key\. Chrome plans to stop trusting .* from 15 March 2027; Chrome may build a different chain\.$/);
+
+  const allP256 = authenticationOf(chained("ECDSA-P256-SHA256", ["ec-p256", "ec-p256", "ec-p256"]));
+  assert.deepEqual([allP256.level, allP256.value], ["warn", "Traditional: 256-bit ECC · P-256 CA key in chain"]);
+
+  // A root added to this computer: Chrome's plan does not apply.
+  const local = authenticationOf(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"], false));
+  assert.deepEqual([local.level, local.value], ["info", "Traditional: ECDSA P-384"]);
+
+  // A broken signature stays red.
+  const sha1 = authenticationOf(chained("RSA-PKCS1-SHA1", ["rsa-2048", "ec-p256", "rsa-4096"]));
+  assert.deepEqual([sha1.level, sha1.value], ["bad", "SHA-1 signature"]);
+});
+
+test("authentication with the chain's keys: RSA key sizes", () => {
+  const pss = authenticationOf(chained("RSA-PSS-SHA256", ["rsa-2048", "rsa-2048", "rsa-4096"]));
+  assert.deepEqual([pss.level, pss.value], ["info", "Traditional: RSA 2048 (RSA-PSS)"]);
+  const kt = authenticationOf(main({
+    state: "secure", protocolVersion: "TLSv1.2", cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256",
+    certificates: [cert("rsa-3072"), cert("rsa-4096", true)],
+  }));
+  assert.deepEqual([kt.level, kt.value], ["info", "Traditional: RSA 3072 key transport"]);
+});
+
+test("authentication with the chain's keys: green only for an all ML-DSA chain", () => {
+  const pq = authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "ml-dsa-87", "ml-dsa-87"]));
+  assert.deepEqual([pq.level, pq.value], ["good", "Post-quantum: ML-DSA-65"]);
+  const mixed = authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "ml-dsa-87", "rsa-4096"]));
+  assert.deepEqual([mixed.level, mixed.value], ["info", "Post-quantum signature: ML-DSA-65"]);
+  assert.match(mixed.hint, /also has traditional keys/);
+  const unknown = authenticationOf(main({ ...TLS13, keaGroupName: "x25519", signatureSchemeName: "ML-DSA-65" }));
+  assert.match(unknown.hint, /did not report the keys of the certificate chain/);
+});
+
+test("chain key rows", () => {
+  assert.deepEqual(chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).map((r) => r.slice(0, 2)), [
+    ["Server key", "EC P-384"],
+    ["Intermediate key", "EC P-256"],
+    ["Root key", "RSA 4096, built into Firefox"],
+  ]);
+  const tagged = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"]));
+  assert.deepEqual([tagged[1][2].level, tagged[1][2].text], ["warn", "P-256 CA key"]);
+  assert.equal(tagged[0].length, 2);
+  const local = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "ec-p256"], false));
+  assert.equal(local[2][1], "EC P-256, added to this computer");
+  assert.deepEqual([local[1][2].level, local[2][2].level], ["info", "info"]);
+  assert.match(local[1][2].hint, /Chrome Root Store; this chain ends in a root added to this computer\.$/);
+
+  // A server key on P-256 is covered by its signature, not labelled here.
+  assert.equal(chainKeyRows(chained("ECDSA-P256-SHA256", ["ec-p256", "rsa-4096"]))[0].length, 2);
+
+  assert.deepEqual(chainKeyRows(main({ ...TLS13, keaGroupName: "x25519" })), [["Chain keys", "not reported"]]);
+  assert.deepEqual(chainKeyRows(chained("ECDSA-P256-SHA256", ["ec-p256", "rsa-4096"], true, { isUntrusted: true })),
+    [["Chain keys", "Not determined: no verified chain"]]);
+});
+
+test("chain hover texts are one or two full sentences", () => {
+  const hints = [
+    authenticationOf(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).hint,
+    authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "ml-dsa-87"])).hint,
+    authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "rsa-4096"])).hint,
+    chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"], false))[1][2].hint,
+  ];
+  for (const hint of hints) {
+    assert.match(hint, /^[A-Z0-9].*\.$/, hint);
+    assert.ok(hint.split(/[.;]\s(?=[A-Z])/).length <= 3, hint);
   }
 });
