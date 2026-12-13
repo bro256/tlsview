@@ -334,3 +334,12 @@ test("origins are listed most responses first", () => {
   ]), "https://a.example/");
   assert.deepEqual(v.setups[0].origins, [{ name: "https://b.example", count: 2 }, { name: "https://a.example", count: 1 }]);
 });
+
+test("TLS 1.2 ECDSA: the Type row says the scheme names only the hash", () => {
+  const type = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/")
+    .page.sections.find((x) => x.title === "Authentication").rows.find((r) => r[0] === "Type")[1];
+  assert.equal(type({ ...TLS12, signatureSchemeName: "ECDSA-P256-SHA256" }),
+    "Traditional (TLS 1.2: ECDSA with SHA-256 on the server key's curve)");
+  assert.equal(type({ ...TLS12, signatureSchemeName: "RSA-PSS-SHA256" }), "Traditional");
+  assert.equal(type({ ...TRAD13, signatureSchemeName: "ECDSA-P256-SHA256" }), "Traditional");
+});

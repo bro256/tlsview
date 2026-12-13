@@ -204,3 +204,25 @@ test("chain hover texts are one or two full sentences", () => {
     assert.ok(hint.split(/[.;]\s(?=[A-Z])/).length <= 3, hint);
   }
 });
+
+// In TLS 1.3 an ECDSA scheme binds the curve; in TLS 1.2 it names only the
+// hash, so the curve comes from the server's key.
+test("ECDSA curve: from the scheme in TLS 1.3, from the server key in TLS 1.2", () => {
+  const tls12 = (signatureSchemeName, names) => main({
+    ...TLS12, keaGroupName: "P256", cipherSuite: "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256", signatureSchemeName,
+    ...(names ? { certificates: names.map((n, i) => cert(n, i === names.length - 1)) } : {}),
+  });
+  const a = (m) => { const r = authenticationOf(m); return [r.level, r.value]; };
+
+  assert.deepEqual(a(main({ ...TLS13, keaGroupName: "x25519", signatureSchemeName: "ECDSA-P256-SHA256" })),
+    ["warn", "Traditional: 256-bit ECC (ECDSA P-256)"]);
+  assert.deepEqual(a(tls12("ECDSA-P256-SHA256")), ["info", "Traditional: ECDSA"]);
+  assert.match(authenticationOf(tls12("ECDSA-P256-SHA256")).hint, /names only the hash, not the curve/);
+  assert.equal(signatureTag(tls12("ECDSA-P256-SHA256")), null);
+  // A P-384 key signing with SHA-256: Firefox reports ECDSA-P256-SHA256.
+  assert.deepEqual(a(tls12("ECDSA-P256-SHA256", ["ec-p384", "rsa-4096"])), ["info", "Traditional: ECDSA P-384"]);
+  assert.equal(signatureTag(tls12("ECDSA-P256-SHA256", ["ec-p384", "rsa-4096"])), null);
+  // A P-256 key signing with SHA-384.
+  assert.deepEqual(a(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])), ["warn", "Traditional: 256-bit ECC (ECDSA P-256)"]);
+  assert.equal(signatureTag(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])).text, "256-bit ECC");
+});

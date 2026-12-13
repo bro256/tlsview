@@ -76,6 +76,8 @@ The two summary lines under the headline. Hover each line for its reason, and th
 | Any public https site | **Server key**, **Intermediate key**(s) and **Root key** with key types; the root ends in `, built into Firefox`. Compare with the certificate viewer (padlock → Connection secure → More information → View Certificate), which shows each certificate's public key algorithm and size or curve. |
 | A site whose chain has an ECDSA P-256 intermediate | `! P-256 CA key` after that intermediate. **Authentication:** `! … · P-256 CA key in chain`. |
 | A site with a certificate from your own CA (test profile with its root imported, see "Root added to this computer") and a P-256 CA key | Grey `P-256 CA key` label; **Authentication** not changed by it; root ends in `, added to this computer`. |
+| https://ecc256.badssl.com/ | **Server key:** `EC P-256`. **Authentication:** `! Traditional: 256-bit ECC (ECDSA P-256)` |
+| https://ecc384.badssl.com/ | **Server key:** `EC P-384`. **Authentication:** grey `Traditional: ECDSA P-384`, also when the connection is TLS 1.2 and the signature scheme is `ecdsa_secp256r1_sha256` |
 | https://expired.badssl.com/ (certificate exception) | `Chain keys: Not determined: no verified chain` |
 
 **Copy report** starts with both lines, each followed by its reason, and the labels appear in brackets after their values, e.g. `[! 256-bit ECC]`.
@@ -137,6 +139,8 @@ Report the result of each check, including when a group is `not reported`, so RE
 | Any page opened before TLSView was loaded | The page itself was not seen. |
 
 ## Behaviour
+
+- **Access to all sites:** in `about:addons`, click TLSView, open the **Permissions and data** tab (**Permissions** in some versions) and turn off **Access your data for all websites**. Click the TLSView icon: the popup asks for access. Click **Allow access to all sites**: the popup closes, and Firefox's prompt is visible and works (it may ignore clicks for about a second). Click **Allow**, reload the page and open the popup: it shows the TLS details. Repeat and click **Deny** instead: the popup asks again.
 
 - **Warning:** on a page whose resources come from servers with different setups, the icon shows the corner mark when any setup is on a lower level, and the popup and tooltip name the lower levels.
 - **Live update:** open the popup while a large page is loading; setups and counts update. An expanded setup stays expanded, and others with the same title (same group, another cipher suite) stay closed.

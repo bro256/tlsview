@@ -231,11 +231,13 @@ function renderOk(view) {
 
 function renderPermissionRequest() {
   const button = el("button", { type: "button", text: "Allow access to all sites" });
-  // permissions.request() needs a user action, such as this click.
+  // permissions.request() needs a user action, such as this click. Firefox
+  // shows its prompt on the tab, behind this popup, and ignores clicks on it
+  // while the popup is open, so close the popup. The prompt stays open, and
+  // Firefox grants the permission when the user allows it.
   button.addEventListener("click", () => {
-    browser.permissions.request(HOST_PERMISSIONS).then((granted) => {
-      if (granted) renderMessage("Access granted.", "Reload the page to check it.");
-    });
+    browser.permissions.request(HOST_PERMISSIONS);
+    window.close();
   });
   renderMessage(
     "TLSView needs access to all sites to read their TLS details.",
