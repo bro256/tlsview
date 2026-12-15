@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GROUPS, FIREFOX_SPECIAL } from "../lib/groups.js";
+import { TRADITIONAL, ML_KEM } from "../lib/components.js";
 import {
   classifyGroup, isRsaKeyTransport, forwardSecrecy, recordProtection, cipherSuiteParts, signatureKind, signatureIanaName,
 } from "../lib/classify.js";
@@ -80,6 +81,13 @@ test("registry entries are consistent", () => {
         : "claimed in the round-3 submission";
       assert.equal(g.pq.categorySource, expectedSource, g.name);
     }
+    // Facts for the hover text exist for every current component, and every
+    // ML-KEM hybrid says which part comes first.
+    if (g.status !== "obsolete") {
+      if (g.classical) assert.ok(TRADITIONAL[g.classical], g.name + ": traditional facts");
+      if (g.pq) assert.ok(ML_KEM[g.pq.alg], g.name + ": ML-KEM sizes");
+    }
+    assert.equal(typeof g.pqFirst === "boolean", g.mode === "hybrid" && g.status !== "obsolete", g.name + ": pqFirst");
   }
 });
 

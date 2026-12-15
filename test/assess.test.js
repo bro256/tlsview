@@ -56,8 +56,8 @@ test("confidentiality: not determined, with the reason on hover", () => {
   assert.deepEqual([missing.level, missing.value], ["info", "Not determined"]);
   assert.match(missing.hint, /no TLS details/);
   assert.match(notDetermined({ ...TLS13, keaGroupName: "xyber768d00" }).hint, /^Obsolete pre-standard group/);
-  assert.match(notDetermined({ ...TLS13, keaGroupName: null }).hint, /did not report a key exchange group/);
-  assert.match(notDetermined({ ...TLS13, keaGroupName: "unknown group" }).hint, /did not report a key exchange group/);
+  assert.match(notDetermined({ ...TLS13, keaGroupName: null }).hint, /reported no key exchange group/);
+  assert.match(notDetermined({ ...TLS13, keaGroupName: "unknown group" }).hint, /reported no key exchange group/);
 });
 
 test("authentication by handshake signature", () => {
@@ -136,14 +136,14 @@ const chained = (signatureSchemeName, names, builtIn = true, extra = {}) => main
 test("authentication with the chain's keys: P-256 CA keys", () => {
   const p384 = authenticationOf(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"]));
   assert.deepEqual([p384.level, p384.value], ["warn", "Traditional: ECDSA P-384 · P-256 CA key in chain"]);
-  assert.match(p384.hint, /^In the chain Firefox built, a CA certificate has an ECDSA P-256 key\. Chrome plans to stop trusting .* from 15 March 2027; Chrome may build a different chain\.$/);
+  assert.equal(p384.hint, "P-256 is not in NSA's CNSA suites (CNSA 1.0 requires P-384), and root programs have begun deprecating it for CA keys.");
 
   const allP256 = authenticationOf(chained("ECDSA-P256-SHA256", ["ec-p256", "ec-p256", "ec-p256"]));
   assert.deepEqual([allP256.level, allP256.value], ["warn", "Traditional: 256-bit ECC · P-256 CA key in chain"]);
 
-  // A root added to this computer: Chrome's plan does not apply.
+  // A root added to this computer, such as an enterprise PKI: the same risk.
   const local = authenticationOf(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"], false));
-  assert.deepEqual([local.level, local.value], ["info", "Traditional: ECDSA P-384"]);
+  assert.deepEqual([local.level, local.value, local.hint], ["warn", "Traditional: ECDSA P-384 · P-256 CA key in chain", p384.hint]);
 
   // A broken signature stays red.
   const sha1 = authenticationOf(chained("RSA-PKCS1-SHA1", ["rsa-2048", "ec-p256", "rsa-4096"]));
@@ -165,9 +165,9 @@ test("authentication with the chain's keys: green only for an all ML-DSA chain",
   assert.deepEqual([pq.level, pq.value], ["good", "Post-quantum: ML-DSA-65"]);
   const mixed = authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "ml-dsa-87", "rsa-4096"]));
   assert.deepEqual([mixed.level, mixed.value], ["info", "Post-quantum signature: ML-DSA-65"]);
-  assert.match(mixed.hint, /also has traditional keys/);
+  assert.match(mixed.hint, /the certificate chain has traditional keys/);
   const unknown = authenticationOf(main({ ...TLS13, keaGroupName: "x25519", signatureSchemeName: "ML-DSA-65" }));
-  assert.match(unknown.hint, /did not report the keys of the certificate chain/);
+  assert.match(unknown.hint, /Firefox did not report the chain's keys/);
 });
 
 test("chain key rows", () => {
@@ -181,8 +181,8 @@ test("chain key rows", () => {
   assert.equal(tagged[0].tag, undefined);
   const local = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "ec-p256"], false));
   assert.equal(local[2].value, "EC P-256, added to this computer");
-  assert.deepEqual([local[1].tag.level, local[2].tag.level], ["info", "info"]);
-  assert.match(local[1].tag.hint, /Chrome Root Store; this chain ends in a root added to this computer\.$/);
+  assert.deepEqual([local[1].tag.level, local[2].tag.level], ["warn", "warn"]);
+  assert.equal(local[1].tag.hint, tagged[1].tag.hint);
 
   // A server key on P-256 is covered by its signature, not labelled here.
   assert.equal(chainKeyRows(chained("ECDSA-P256-SHA256", ["ec-p256", "rsa-4096"]))[0].tag, undefined);
@@ -217,7 +217,7 @@ test("ECDSA curve: from the scheme in TLS 1.3, from the server key in TLS 1.2", 
   assert.deepEqual(a(main({ ...TLS13, keaGroupName: "x25519", signatureSchemeName: "ECDSA-P256-SHA256" })),
     ["warn", "Traditional: 256-bit ECC (ECDSA P-256)"]);
   assert.deepEqual(a(tls12("ECDSA-P256-SHA256")), ["info", "Traditional: ECDSA"]);
-  assert.match(authenticationOf(tls12("ECDSA-P256-SHA256")).hint, /names only the hash, not the curve/);
+  assert.match(authenticationOf(tls12("ECDSA-P256-SHA256")).hint, /names only the hash, and Firefox did not report the server's key: curve unknown/);
   assert.equal(signatureTag(tls12("ECDSA-P256-SHA256")), null);
   // A P-384 key signing with SHA-256: Firefox reports ECDSA-P256-SHA256.
   assert.deepEqual(a(tls12("ECDSA-P256-SHA256", ["ec-p384", "rsa-4096"])), ["info", "Traditional: ECDSA P-384"]);
