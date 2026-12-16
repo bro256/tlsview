@@ -80,6 +80,7 @@ function renderDetails(section) {
     const nowrap = row.term === "Cipher suite" ? { className: "nowrap" } : {};
     const dd = el("dd", nowrap, keepNamesTogether(row.value));
     if (row.tag) dd.append(" ", renderTag(row.tag));
+    if (row.detail) dd.append(el("span", { className: "detail", text: row.detail }));
     // The whole value explains itself on hover, not only the label.
     const hint = rowHint(row);
     if (hint) {

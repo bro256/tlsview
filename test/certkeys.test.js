@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { keyOf, chainKeysOf, keyLabel, isPostQuantumKey } from "../lib/certkeys.js";
+import { keyOf, chainKeysOf, keyLabel, isPostQuantumKey, signatureOf } from "../lib/certkeys.js";
 
 // One certificate per key type, made by test/fixtures/make-certs.py and
 // checked with "openssl x509 -text". Firefox gives rawDER as an array of
@@ -64,13 +64,13 @@ const cert = (name, isBuiltInRoot = false) => ({ subject: "CN=x", rawDER: der(na
 test("chain roles, from server to root", () => {
   const chain = chainKeysOf({ certificates: [cert("ec-p384"), cert("ec-p256"), cert("rsa-4096", true)] });
   assert.deepEqual(chain, [
-    { role: "server", key: { type: "ec", curve: "P-384" }, builtInRoot: false },
-    { role: "intermediate", key: { type: "ec", curve: "P-256" }, builtInRoot: false },
-    { role: "root", key: { type: "rsa", bits: 4096 }, builtInRoot: true },
+    { role: "server", key: { type: "ec", curve: "P-384" }, signature: "Ed25519", builtInRoot: false },
+    { role: "intermediate", key: { type: "ec", curve: "P-256" }, signature: "Ed25519", builtInRoot: false },
+    { role: "root", key: { type: "rsa", bits: 4096 }, signature: "Ed25519", builtInRoot: true },
   ]);
   assert.deepEqual(chainKeysOf({ certificates: [cert("ec-p256"), cert("ec-p384")] }).map((c) => c.role),
     ["server", "root"]);
-  // Only the keys are kept, never the certificates.
+  // Only the keys and signature algorithms are kept, never the certificates.
   assert.ok(!JSON.stringify(chain).includes("rawDER"));
 });
 
@@ -81,5 +81,28 @@ test("no verified chain: no chain keys", () => {
   assert.equal(chainKeysOf({ certificates: [{ subject: "CN=x" }, cert("rsa-4096", true)] }), null);
   for (const flag of ["isUntrusted", "isDomainMismatch", "isNotValidAtThisTime"]) {
     assert.equal(chainKeysOf({ certificates: two, [flag]: true }), null, flag);
+  }
+});
+
+// The algorithm each certificate was signed with, from its outer
+// signatureAlgorithm: names as in RFC 3279, RFC 4055, RFC 5758, RFC 8410 and
+// RFC 9881; the fixtures were checked with "openssl x509 -text".
+test("signature algorithm of a certificate", () => {
+  const sig = (name) => signatureOf(cert(name).rawDER);
+  assert.equal(sig("ec-p256"), "Ed25519");
+  assert.equal(sig("sig-sha256-rsa"), "sha256WithRSAEncryption");
+  assert.equal(sig("sig-sha384-rsa"), "sha384WithRSAEncryption");
+  assert.equal(sig("sig-sha1-rsa"), "sha1WithRSAEncryption");
+  assert.equal(sig("sig-ecdsa-sha256"), "ecdsa-with-SHA256");
+  assert.equal(sig("sig-ecdsa-sha384"), "ecdsa-with-SHA384");
+  assert.equal(sig("sig-ed448"), "Ed448");
+  assert.equal(sig("sig-ml-dsa-65"), "ML-DSA-65");
+  // RSASSA-PSS: the hash is in the parameters, SHA-1 when absent (RFC 4055).
+  assert.equal(sig("sig-pss-sha256"), "RSASSA-PSS with SHA-256");
+  assert.equal(sig("sig-pss-defaults"), "RSASSA-PSS with SHA-1");
+  assert.equal(sig("sig-unknown"), "unknown (1.2.3.4)");
+  // Never an error: null when the certificate cannot be read.
+  for (const bad of [[], [0x30], [0x30, 0x03, 0x02, 0x01, 0x00], Array.from(cert("sig-ml-dsa-65").rawDER).slice(0, 40)]) {
+    assert.equal(signatureOf(bad), null);
   }
 });

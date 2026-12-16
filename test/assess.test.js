@@ -171,25 +171,38 @@ test("authentication with the chain's keys: green only for an all ML-DSA chain",
 });
 
 test("chain key rows", () => {
-  assert.deepEqual(chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).map((r) => [r.term, r.value]), [
-    ["Server key", "EC P-384"],
-    ["Intermediate key", "EC P-256"],
-    ["Root key", "RSA 4096, built into Firefox"],
+  // Root first, as certificate viewers show a hierarchy; each row with the
+  // algorithm its certificate was signed with (all fixtures: Ed25519).
+  assert.deepEqual(chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).map((r) => [r.term, r.value, r.detail]), [
+    ["Root", "RSA 4096, built into Firefox", "signed with Ed25519"],
+    ["Intermediate", "EC P-256", "signed with Ed25519"],
+    ["Server", "EC P-384", "signed with Ed25519"],
   ]);
   const tagged = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"]));
   assert.deepEqual([tagged[1].tag.level, tagged[1].tag.text], ["warn", "P-256 CA key"]);
-  assert.equal(tagged[0].tag, undefined);
+  assert.equal(tagged[2].tag, undefined);
+  // The root's signature is not checked; the others are.
+  assert.equal(tagged[0].hint, "A root is trusted as stored: Firefox does not check the signature on it (RFC 5280, section 6.1).");
+  assert.equal(tagged[1].hint, "Signed by the certificate above it; Firefox checked this signature.");
+  assert.equal(tagged[2].hint, tagged[1].hint);
   const local = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "ec-p256"], false));
-  assert.equal(local[2].value, "EC P-256, added to this computer");
-  assert.deepEqual([local[1].tag.level, local[2].tag.level], ["warn", "warn"]);
+  assert.equal(local[0].value, "EC P-256, added to this computer");
+  assert.deepEqual([local[0].tag.level, local[1].tag.level], ["warn", "warn"]);
   assert.equal(local[1].tag.hint, tagged[1].tag.hint);
 
   // A server key on P-256 is covered by its signature, not labelled here.
-  assert.equal(chainKeyRows(chained("ECDSA-P256-SHA256", ["ec-p256", "rsa-4096"]))[0].tag, undefined);
+  assert.equal(chainKeyRows(chained("ECDSA-P256-SHA256", ["ec-p256", "rsa-4096"])).at(-1).tag, undefined);
 
-  assert.deepEqual(chainKeyRows(main({ ...TLS13, keaGroupName: "x25519" })), [{ term: "Chain keys", value: "not reported" }]);
+  // Signature algorithms that are unknown or could not be read.
+  const odd = chainKeyRows({ chainKeys: [
+    { role: "server", key: { type: "ec", curve: "P-384" }, signature: "unknown (1.2.3.4)", builtInRoot: false },
+    { role: "root", key: { type: "rsa", bits: 4096 }, signature: null, builtInRoot: true },
+  ] });
+  assert.deepEqual(odd.map((r) => r.detail), ["signature algorithm could not be read", "signed with an unknown algorithm (1.2.3.4)"]);
+
+  assert.deepEqual(chainKeyRows(main({ ...TLS13, keaGroupName: "x25519" })), [{ term: "Chain", value: "not reported" }]);
   assert.deepEqual(chainKeyRows(chained("ECDSA-P256-SHA256", ["ec-p256", "rsa-4096"], true, { isUntrusted: true })),
-    [{ term: "Chain keys", value: "Not determined: no verified chain" }]);
+    [{ term: "Chain", value: "Not determined: no verified chain" }]);
 });
 
 test("chain hover texts are one or two full sentences", () => {
@@ -198,6 +211,7 @@ test("chain hover texts are one or two full sentences", () => {
     authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "ml-dsa-87"])).hint,
     authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "rsa-4096"])).hint,
     chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"], false))[1].tag.hint,
+    ...chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).map((r) => r.hint),
   ];
   for (const hint of hints) {
     assert.match(hint, /^[A-Z0-9].*\.$/, hint);

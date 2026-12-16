@@ -53,7 +53,7 @@ test("report of a page with a lower-level response", () => {
     "    Signature scheme: ecdsa_secp256r1_sha256 (Firefox: ECDSA-P256-SHA256) [! 256-bit ECC]",
     "    Algorithm: ECDSA, P-256, SHA-256",
     "    Certificate: Verified by Firefox",
-    "    Chain keys: not reported",
+    "    Chain: not reported",
     "  Extensions and headers",
     "    ECH: Not used",
     "    HSTS: No",

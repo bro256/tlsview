@@ -184,6 +184,8 @@ dl {
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 .nowrap { white-space: nowrap; }
+/* A second line under a value, e.g. a certificate's signature algorithm. */
+.detail { display: block; font-size: 12px; color: var(--muted); }
 
 .notes {
   margin: 0;

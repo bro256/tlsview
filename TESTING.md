@@ -69,16 +69,16 @@ The two summary lines under the headline. Hover each line for its reason, and th
 | http://http.badssl.com/ | – | Both lines `✕ None: plain HTTP` |
 | https://expired.badssl.com/ | certificate exception | **Authentication:** `✕ Certificate error overridden: expired or not yet valid` |
 
-### Chain keys
+### Chain
 
 | Check | Expected |
 |---|---|
-| Any public https site | **Server key**, **Intermediate key**(s) and **Root key** with key types; the root ends in `, built into Firefox`. Compare with the certificate viewer (padlock → Connection secure → More information → View Certificate), which shows each certificate's public key algorithm and size or curve. |
+| Any public https site | **Root**, **Intermediate**(s) and **Server**, in that order, each with its key type and, on a second line, `signed with …`; the root ends in `, built into Firefox`. Compare with the certificate viewer (padlock → Connection secure → More information → View Certificate), which shows each certificate's public key algorithm and size or curve, and its signature algorithm. Hover the root: its signature is not checked; hover the others: checked by Firefox. |
 | A site whose chain has an ECDSA P-256 intermediate | `! P-256 CA key` after that intermediate. **Authentication:** `! … · P-256 CA key in chain`. |
 | A site with a certificate from your own CA (test profile with its root imported, see "Root added to this computer") and a P-256 CA key | `! P-256 CA key` label, as for a public chain. **Authentication:** `! … · P-256 CA key in chain`. Root ends in `, added to this computer`. |
-| https://ecc256.badssl.com/ | **Server key:** `EC P-256`. **Authentication:** `! Traditional: 256-bit ECC (ECDSA P-256)` |
-| https://ecc384.badssl.com/ | **Server key:** `EC P-384`. **Authentication:** grey `Traditional: ECDSA P-384`, also when the connection is TLS 1.2 and the signature scheme is `ecdsa_secp256r1_sha256`. **Algorithm:** `ECDSA, P-384` and the scheme's hash. |
-| https://expired.badssl.com/ (certificate exception) | `Chain keys: Not determined: no verified chain` |
+| https://ecc256.badssl.com/ | **Server:** `EC P-256`. **Authentication:** `! Traditional: 256-bit ECC (ECDSA P-256)` |
+| https://ecc384.badssl.com/ | **Server:** `EC P-384`. **Authentication:** grey `Traditional: ECDSA P-384`, also when the connection is TLS 1.2 and the signature scheme is `ecdsa_secp256r1_sha256`. **Algorithm:** `ECDSA, P-384` and the scheme's hash. |
+| https://expired.badssl.com/ (certificate exception) | `Chain: Not determined: no verified chain` |
 
 **Copy report** starts with both lines, each followed by its reason, and the labels appear in brackets after their values, e.g. `[! 256-bit ECC]`.
 

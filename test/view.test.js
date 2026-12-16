@@ -87,7 +87,7 @@ test("page section for a hybrid post-quantum page", () => {
       ["Signature scheme", "ecdsa_secp256r1_sha256"],
       ["Algorithm", "ECDSA, P-256, SHA-256"],
       ["Certificate", "Verified by Firefox"],
-      ["Chain keys", "not reported"],
+      ["Chain", "not reported"],
     ] },
     { title: "Extensions and headers", rows: [
       ["ECH", "Not used"],
@@ -146,7 +146,7 @@ test("page section for plain HTTP and for an unknown key exchange", () => {
 
   const unknown = buildView(tab([["main_frame", "https://a.example/", NO_GROUP]]), "https://a.example/");
   assert.equal(unknown.page.icon, "icons/step-unknown.svg");
-  assert.deepEqual(rows(unknown).map((r) => r[0]), ["Protocol", "Cipher suite", "Encryption", "AEAD", "Key exchange", "Forward secrecy", "Signature scheme", "Certificate", "Chain keys", "ECH", "HSTS"]);
+  assert.deepEqual(rows(unknown).map((r) => r[0]), ["Protocol", "Cipher suite", "Encryption", "AEAD", "Key exchange", "Forward secrecy", "Signature scheme", "Certificate", "Chain", "ECH", "HSTS"]);
   assert.deepEqual(rows(unknown)[4], ["Key exchange", "not reported"]);
   assert.deepEqual(rows(unknown)[5], ["Forward secrecy", "not determined"]);
 });
@@ -241,7 +241,7 @@ test("RSA key transport: key exchange row", () => {
 });
 
 const CERT_OK = ["Certificate", "Verified by Firefox"];
-const CHAIN_NOT_REPORTED = ["Chain keys", "not reported"];
+const CHAIN_NOT_REPORTED = ["Chain", "not reported"];
 
 test("signature scheme: IANA name, Firefox name and type", () => {
   const auth = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/")
