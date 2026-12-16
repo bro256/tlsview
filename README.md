@@ -131,7 +131,7 @@ Why a traditional key exchange is amber but a traditional signature is grey: tra
 | | Components or Algorithm | **Components** for a PQ/T hybrid, e.g. `X25519 + ML-KEM-768`; **Algorithm** otherwise, e.g. `ECDHE, X25519` or `ML-KEM-1024`. The hover text gives the mechanism of each part (key agreement or key encapsulation), its security (the NIST security category for ML-KEM; the security strength against classical computers for ECDHE and DHE, from NIST SP 800-57 Part 1 or RFC 7748 for X25519), the IANA reference, and the sizes of the key shares and the shared secret, with the parts in the order they are sent and combined (RFC 10024). |
 | | Forward secrecy | `Yes` for an ephemeral key exchange: ECDHE or DHE cipher suites in TLS 1.2 and earlier, and every TLS 1.3 connection Firefox makes. TLS 1.3 also allows PSK-only resumption (`psk_ke`) without forward secrecy, but Firefox resumes sessions only with `psk_dhe_ke`. `No` for RSA key transport. |
 | Authentication | Signature scheme | Signature scheme the server used in the handshake (CertificateVerify in TLS 1.3, ServerKeyExchange in TLS 1.2): IANA name, with Firefox's name in the hover text and the report. Not the certificate's key or its CA signature. `None` for RSA key transport, which has no handshake signature. A resumed session has no new signature; Firefox reports the scheme of the original handshake. In TLS 1.3 an ECDSA scheme also fixes the curve (`ecdsa_secp256r1_sha256` means P-256). In TLS 1.2 it names only the hash: the same EC key can sign with SHA-256, SHA-384 or SHA-512, so `ecdsa_secp256r1_sha256` can come from a P-384 key. TLSView then takes the curve from the server key, and says `Traditional: ECDSA` when that is not known. |
-| | Type | `Traditional` (RSA, ECDSA) or `Post-quantum` (ML-DSA, FIPS 204) |
+| | Algorithm | Algorithm, key and hash of the handshake signature, e.g. `ECDSA, P-384, SHA-384`, `RSASSA-PSS, RSA 2048, SHA-256` or `ML-DSA-65`. The key comes from the scheme for ECDSA in TLS 1.3, otherwise from the server's certificate when Firefox reports it. The hover text gives the standard (FIPS 186-5, RFC 8017, FIPS 204), the RSA-PSS parameters (MGF1 and a salt as long as the hash, RFC 9846), and the security: the strength against classical computers for ECDSA and RSA (NIST SP 800-57 Part 1, NIST SP 800-56B Rev. 2), the NIST security category and sizes for ML-DSA. Firefox offers no `rsa_pss_pss` scheme, so its RSA-PSS signatures always use a plain RSA key (`rsae`). |
 | | Server key, Intermediate key, Root key | Public key type of each certificate in the chain Firefox verified, server first: `EC P-256`, `EC P-384`, `EC P-521`, `RSA 2048` (with its size), `Ed25519`, `Ed448` or `ML-DSA-44/65/87`. Read from each certificate's SubjectPublicKeyInfo (RFC 5280); the root also says whether it is built into Firefox. A P-256 CA key is labelled `! P-256 CA key`. `Chain keys: Not determined` after an overridden certificate error, when Firefox reports no verified chain. |
 | | Certificate | Firefox's verification result, not TLSView's: `Verified by Firefox`, or the error that was overridden with an exception (not trusted, not valid for this host name, expired or not yet valid). When the chain ends in a root added to this computer rather than one built into Firefox, the root's common name is added, e.g. `Verified by Firefox, through a root added to this computer: Contoso Root CA`. |
 | Extensions and headers | ECH | Encrypted Client Hello: `Used` if the server accepted it, otherwise `Not used` |
@@ -181,6 +181,8 @@ TLSView collects and transmits no data. Each tab's record is kept in `storage.se
 | PQ/T hybrid terminology | [RFC 9794](https://www.rfc-editor.org/rfc/rfc9794) |
 | ML-KEM | [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) |
 | ML-DSA | [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) |
+| ECDSA | [FIPS 186-5](https://csrc.nist.gov/pubs/fips/186-5/final) |
+| RSA signatures (RSASSA-PSS, RSASSA-PKCS1-v1_5) | [RFC 8017](https://www.rfc-editor.org/rfc/rfc8017) |
 | ML-DSA in X.509 certificates | [RFC 9881](https://www.rfc-editor.org/rfc/rfc9881) |
 | X.509 certificates | [RFC 5280](https://www.rfc-editor.org/rfc/rfc5280) |
 | EC and EdDSA keys in X.509 | [RFC 5480](https://www.rfc-editor.org/rfc/rfc5480), [RFC 8410](https://www.rfc-editor.org/rfc/rfc8410) |
@@ -194,7 +196,7 @@ TLSView collects and transmits no data. Each tab's record is kept in `storage.se
 | Pure ML-KEM groups for TLS 1.3 | [draft-ietf-tls-mlkem](https://datatracker.ietf.org/doc/draft-ietf-tls-mlkem/) |
 | TLS Supported Groups registry | [IANA](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8) |
 | X25519 | [RFC 7748](https://www.rfc-editor.org/rfc/rfc7748) |
-| Security strengths of traditional algorithms | [NIST SP 800-57 Part 1 Rev. 5](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final), Table 2 |
+| Security strengths of traditional algorithms | [NIST SP 800-57 Part 1 Rev. 5](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final), Table 2; for RSA, [NIST SP 800-56B Rev. 2](https://csrc.nist.gov/pubs/sp/800/56/b/r2/final), Table 4 |
 | FFDHE groups | [RFC 7919](https://www.rfc-editor.org/rfc/rfc7919) |
 | HSTS | [RFC 6797](https://www.rfc-editor.org/rfc/rfc6797) |
 | ECH | [RFC 9849](https://www.rfc-editor.org/rfc/rfc9849) |

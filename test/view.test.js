@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newTabState, recordResponse } from "../lib/tabstate.js";
-import { buildView, protocolLabel, referenceLabel, plural, keyExchangeComponents } from "../lib/view.js";
+import { buildView, protocolLabel, referenceLabel, plural, keyExchangeComponents, signatureAlgorithm } from "../lib/view.js";
 import { classifyGroup } from "../lib/classify.js";
 import { GROUPS } from "../lib/groups.js";
 import * as assess from "../lib/assess.js";
@@ -85,7 +85,7 @@ test("page section for a hybrid post-quantum page", () => {
     ] },
     { title: "Authentication", rows: [
       ["Signature scheme", "ecdsa_secp256r1_sha256"],
-      ["Type", "Traditional"],
+      ["Algorithm", "ECDSA, P-256, SHA-256"],
       ["Certificate", "Verified by Firefox"],
       ["Chain keys", "not reported"],
     ] },
@@ -235,7 +235,7 @@ test("signature scheme: IANA name, Firefox name and type", () => {
     .map(({ term, value, tag }) => (tag ? [term, value, tag] : [term, value]));
   assert.deepEqual(auth({ ...TRAD13, signatureSchemeName: "ML-DSA-65" }), [
     ["Signature scheme", "mldsa65"],
-    ["Type", "Post-quantum: ML-DSA, FIPS 204"],
+    ["Algorithm", "ML-DSA-65"],
     CERT_OK,
     CHAIN_NOT_REPORTED,
   ]);
@@ -244,7 +244,7 @@ test("signature scheme: IANA name, Firefox name and type", () => {
       level: "bad", text: "MD5 and SHA-1",
       hint: "The MD5 and SHA-1 signature of TLS 1.0 and 1.1, deprecated by RFC 8996 (2021).",
     }],
-    ["Type", "Traditional"],
+    ["Algorithm", "RSA PKCS #1 v1.5, MD5 + SHA-1"],
     CERT_OK,
     CHAIN_NOT_REPORTED,
   ]);
@@ -339,13 +339,55 @@ test("origins are listed most responses first", () => {
   assert.deepEqual(v.setups[0].origins, [{ name: "https://b.example", count: 2 }, { name: "https://a.example", count: 1 }]);
 });
 
-test("TLS 1.2 ECDSA: the Type row says the scheme names only the hash", () => {
-  const type = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/")
-    .page.sections.find((x) => x.title === "Authentication").rows.find((r) => r.term === "Type").value;
-  assert.equal(type({ ...TLS12, signatureSchemeName: "ECDSA-P256-SHA256" }),
-    "Traditional (TLS 1.2: ECDSA with SHA-256 on the server key's curve)");
-  assert.equal(type({ ...TLS12, signatureSchemeName: "RSA-PSS-SHA256" }), "Traditional");
-  assert.equal(type({ ...TRAD13, signatureSchemeName: "ECDSA-P256-SHA256" }), "Traditional");
+// The Algorithm row of the Authentication section: algorithm, key, hash,
+// with the hover text. Checked against FIPS 186-5, RFC 8017, RFC 9846
+// (Section 4.2.3), FIPS 204 (Tables 1 and 2) and NIST SP 800-56B Rev. 2
+// (Table 4).
+test("signature algorithm: value and hover text", () => {
+  const server = (key) => ({ chainKeys: [{ role: "server", key }] });
+  const alg = (info) => signatureAlgorithm({ ...info });
+
+  // TLS 1.3: the scheme fixes the curve.
+  assert.deepEqual(alg({ ...TRAD13, signatureSchemeName: "ECDSA-P384-SHA384" }), {
+    value: "ECDSA, P-384, SHA-384",
+    hint: "ECDSA (FIPS 186-5) with SHA-384; in TLS 1.3 this scheme also requires a P-384 key.\n"
+      + "P-384: 192-bit classical security (NIST SP 800-57); not quantum-safe.",
+  });
+  // TLS 1.2: the scheme names only the hash; the curve is the server key's.
+  const tls12 = alg({ ...TLS12, signatureSchemeName: "ECDSA-P256-SHA256", ...server({ type: "ec", curve: "P-384" }) });
+  assert.equal(tls12.value, "ECDSA, P-384, SHA-256");
+  assert.match(tls12.hint, /^ECDSA \(FIPS 186-5\) with SHA-256; before TLS 1\.3 the scheme names only the hash, and the curve is the server key's\.\nP-384: 192-bit/);
+  assert.deepEqual(alg({ ...TLS12, signatureSchemeName: "ECDSA-P256-SHA256" }).value, "ECDSA, SHA-256");
+  assert.equal(alg({ ...TLS12, signatureSchemeName: "ECDSA-SHA1", ...server({ type: "ec", curve: "P-256" }) }).value, "ECDSA, P-256, SHA-1");
+
+  assert.deepEqual(alg({ ...TRAD13, signatureSchemeName: "RSA-PSS-SHA256", ...server({ type: "rsa", bits: 2048 }) }), {
+    value: "RSASSA-PSS, RSA 2048, SHA-256",
+    hint: "RSASSA-PSS (RFC 8017) with SHA-256, MGF1 with SHA-256, and a 32-byte salt.\n"
+      + 'In "rsae", the server key is a plain RSA key (rsaEncryption); "pss" schemes, which Firefox does not offer, need an RSASSA-PSS key.\n'
+      + "RSA 2048: 112-bit classical security (NIST SP 800-56B); not quantum-safe.",
+  });
+  assert.match(alg({ ...TRAD13, signatureSchemeName: "RSA-PSS-SHA512", ...server({ type: "rsa", bits: 4096 }) }).hint,
+    /and a 64-byte salt\.\n.*\nRSA 4096: 152-bit classical security/);
+  // An RSA size outside the table: no strength line.
+  assert.doesNotMatch(alg({ ...TRAD13, signatureSchemeName: "RSA-PSS-SHA384", ...server({ type: "rsa", bits: 2304 }) }).hint, /classical security/);
+  assert.equal(alg({ ...TRAD13, signatureSchemeName: "RSA-PSS-SHA384" }).value, "RSASSA-PSS, SHA-384");
+
+  assert.deepEqual(alg({ ...TLS12, signatureSchemeName: "RSA-PKCS1-SHA256", ...server({ type: "rsa", bits: 3072 }) }), {
+    value: "RSASSA-PKCS1-v1_5, RSA 3072, SHA-256",
+    hint: "RSASSA-PKCS1-v1_5 (RFC 8017) with SHA-256. TLS 1.3 allows it only in certificates, not in the handshake.\n"
+      + "RSA 3072: 128-bit classical security (NIST SP 800-56B); not quantum-safe.",
+  });
+  assert.equal(alg({ ...TLS12, signatureSchemeName: "RSA-PKCS1-SHA1" }).value, "RSASSA-PKCS1-v1_5, SHA-1");
+  assert.match(alg({ ...TLS12, protocolVersion: "TLSv1", signatureSchemeName: "RSA-PKCS1-SHA1MD5" }).hint,
+    /^The RSA signature of TLS 1\.0 and 1\.1: PKCS #1 v1\.5 over the MD5 and SHA-1 hashes, concatenated \(RFC 4346\)\.$/);
+
+  assert.deepEqual(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-65" }),
+    { value: "ML-DSA-65", hint: "ML-DSA-65 (FIPS 204): NIST category 3.\n1952-byte public key, 3309-byte signature." });
+  assert.match(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-44" }).hint, /category 2\.\n1312-byte public key, 2420-byte signature\.$/);
+  assert.match(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-87" }).hint, /category 5\.\n2592-byte public key, 4627-byte signature\.$/);
+
+  assert.equal(alg({ ...TRAD13, signatureSchemeName: "unknown signature" }), null);
+  assert.equal(alg({ ...TRAD13, signatureSchemeName: null }), null);
 });
 
 // Hover texts and Firefox's names of the details rows.
