@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { newTabState, recordResponse } from "../lib/tabstate.js";
 import { buildView } from "../lib/view.js";
@@ -101,4 +102,19 @@ test("report lists notes", () => {
   }]]), META);
   assert.match(text, /^ {4}Certificate: Verified by Firefox, through a root added to this computer: Contoso Root CA$/m);
   assert.match(text, /^Notes:\n {2}- The certificate chains to a root added to this computer/m);
+});
+
+// Certificate names are shown on hover only: in a private PKI they can
+// identify the organisation, so the report leaves them out.
+test("report: chain without certificate names", () => {
+  const certs = JSON.parse(readFileSync(new URL("./fixtures/certs.json", import.meta.url), "utf8"));
+  const der = (name) => [...Buffer.from(certs[name], "base64")];
+  const certificates = [
+    { subject: "CN=intranet.contoso.example", issuer: "CN=Contoso Issuing CA", rawDER: der("ec-p384"), isBuiltInRoot: false },
+    { subject: "CN=Contoso Issuing CA", issuer: "CN=Contoso Root CA", rawDER: der("ec-p256"), isBuiltInRoot: false },
+    { subject: "CN=Contoso Root CA", issuer: "CN=Contoso Root CA", rawDER: der("rsa-4096"), isBuiltInRoot: true },
+  ];
+  const text = reportText(view([["main_frame", "https://a.example/", { ...PQT, certificates }]]), META);
+  assert.match(text, /\n {4}Root: RSA 4096, built into Firefox; signed with Ed25519\n {4}Intermediate: EC P-256 \[! P-256 CA key\]; signed with Ed25519\n {4}Server: EC P-384; signed with Ed25519\n/);
+  assert.doesNotMatch(text, /Contoso|Subject CN|Issuer CN/);
 });

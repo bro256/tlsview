@@ -64,9 +64,9 @@ const cert = (name, isBuiltInRoot = false) => ({ subject: "CN=x", rawDER: der(na
 test("chain roles, from server to root", () => {
   const chain = chainKeysOf({ certificates: [cert("ec-p384"), cert("ec-p256"), cert("rsa-4096", true)] });
   assert.deepEqual(chain, [
-    { role: "server", key: { type: "ec", curve: "P-384" }, signature: "Ed25519", builtInRoot: false },
-    { role: "intermediate", key: { type: "ec", curve: "P-256" }, signature: "Ed25519", builtInRoot: false },
-    { role: "root", key: { type: "rsa", bits: 4096 }, signature: "Ed25519", builtInRoot: true },
+    { role: "server", key: { type: "ec", curve: "P-384" }, signature: "Ed25519", subjectName: "x", issuerName: null, selfIssued: false, builtInRoot: false },
+    { role: "intermediate", key: { type: "ec", curve: "P-256" }, signature: "Ed25519", subjectName: "x", issuerName: null, selfIssued: false, builtInRoot: false },
+    { role: "root", key: { type: "rsa", bits: 4096 }, signature: "Ed25519", subjectName: "x", issuerName: null, selfIssued: false, builtInRoot: true },
   ]);
   assert.deepEqual(chainKeysOf({ certificates: [cert("ec-p256"), cert("ec-p384")] }).map((c) => c.role),
     ["server", "root"]);
@@ -105,4 +105,27 @@ test("signature algorithm of a certificate", () => {
   for (const bad of [[], [0x30], [0x30, 0x03, 0x02, 0x01, 0x00], Array.from(cert("sig-ml-dsa-65").rawDER).slice(0, 40)]) {
     assert.equal(signatureOf(bad), null);
   }
+});
+
+// The subject's and issuer's common names, as Firefox reports the names.
+test("chain names: common names and self-issued roots", () => {
+  const named = (name, subject, issuer, isBuiltInRoot = false) => ({ ...cert(name, isBuiltInRoot), subject, issuer });
+  const chain = chainKeysOf({ certificates: [
+    named("ec-p384", "CN=shop.example.com", "CN=R11,O=Let's Encrypt,C=US"),
+    named("ec-p256", "CN=R11,O=Let's Encrypt,C=US", "CN=ISRG Root X1,O=Internet Security Research Group,C=US"),
+    named("rsa-4096", "CN=ISRG Root X1,O=Internet Security Research Group,C=US", "CN=ISRG Root X1,O=Internet Security Research Group,C=US", true),
+  ] });
+  assert.deepEqual(chain.map((c) => [c.subjectName, c.issuerName, c.selfIssued]), [
+    ["shop.example.com", "R11", false],
+    ["R11", "ISRG Root X1", false],
+    ["ISRG Root X1", "ISRG Root X1", true],
+  ]);
+  // No CN, a quoted CN, and a CN with a control character.
+  const odd = chainKeysOf({ certificates: [
+    named("ec-p384", "", 'CN="Contoso, Issuing CA",O=Contoso'),
+    named("ec-p256", 'CN="Contoso, Issuing CA",O=Contoso', "CN=Contoso\u0007Root"),
+  ] });
+  assert.deepEqual(odd.map((c) => [c.subjectName, c.issuerName]), [[null, "Contoso, Issuing CA"], ["Contoso, Issuing CA", "Contoso Root"]]);
+  // Same common name but different names: not self-issued.
+  assert.equal(chainKeysOf({ certificates: [named("ec-p384", "CN=A", "CN=B"), named("rsa-4096", "CN=B,O=One", "CN=B,O=Two", true)] })[1].selfIssued, false);
 });

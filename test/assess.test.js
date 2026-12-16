@@ -182,9 +182,19 @@ test("chain key rows", () => {
   assert.deepEqual([tagged[1].tag.level, tagged[1].tag.text], ["warn", "P-256 CA key"]);
   assert.equal(tagged[2].tag, undefined);
   // The root's signature is not checked; the others are.
-  assert.equal(tagged[0].hint, "A root is trusted as stored: Firefox does not check the signature on it (RFC 5280, section 6.1).");
-  assert.equal(tagged[1].hint, "Signed by the certificate above it; Firefox checked this signature.");
+  // Each hover text names the certificate (all fixtures: subject "CN=x"),
+  // then says whether Firefox checked its signature.
+  assert.equal(tagged[0].hint, "Subject CN: x\nIssuer CN: none\nA root is trusted as stored: Firefox does not check the signature on it (RFC 5280, section 6.1).");
+  assert.equal(tagged[1].hint, "Subject CN: x\nIssuer CN: none\nSigned by the certificate above it; Firefox checked this signature.");
   assert.equal(tagged[2].hint, tagged[1].hint);
+  const selfIssued = chainKeyRows({ chainKeys: [
+    { role: "server", key: { type: "ec", curve: "P-384" }, signature: "ecdsa-with-SHA256", subjectName: null, issuerName: "R11", selfIssued: false, builtInRoot: false },
+    { role: "root", key: { type: "rsa", bits: 4096 }, signature: "sha256WithRSAEncryption", subjectName: "ISRG Root X1", issuerName: "ISRG Root X1", selfIssued: true, builtInRoot: true },
+  ] });
+  assert.deepEqual(selfIssued.map((r) => r.hint.split("\n").slice(0, 2)), [
+    ["Subject CN: ISRG Root X1", "Issuer CN: ISRG Root X1 (self-issued)"],
+    ["Subject CN: none", "Issuer CN: R11"],
+  ]);
   const local = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "ec-p256"], false));
   assert.equal(local[0].value, "EC P-256, added to this computer");
   assert.deepEqual([local[0].tag.level, local[1].tag.level], ["warn", "warn"]);
@@ -214,8 +224,10 @@ test("chain hover texts are one or two full sentences", () => {
     ...chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).map((r) => r.hint),
   ];
   for (const hint of hints) {
-    assert.match(hint, /^[A-Z0-9].*\.$/, hint);
-    assert.ok(hint.split(/[.;]\s(?=[A-Z])/).length <= 3, hint);
+    // The certificate's names are labels, not sentences.
+    const sentences = hint.split("\n").filter((line) => !/^(Subject|Issuer) CN: /.test(line)).join(" ");
+    assert.match(sentences, /^[A-Z0-9].*\.$/, hint);
+    assert.ok(sentences.split(/[.;]\s(?=[A-Z])/).length <= 3, hint);
   }
 });
 
