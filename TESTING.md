@@ -48,10 +48,10 @@ Shown for the page itself, not rated.
 
 | Check | Expected |
 |---|---|
-| Open https://hsts.badssl.com/ (a test page that sends `Strict-Transport-Security`) | **HSTS** shows the header as sent. Compare with the response headers of the page in the Network panel (F12). |
-| Open https://preloaded-hsts.badssl.com/ (on Firefox's built-in HSTS preload list) | **HSTS** shows `Known to Firefox`, or the header as sent if the page also sends one |
-| Open an https page whose response headers (F12 → Network) have no `Strict-Transport-Security` | **HSTS:** `Not used`, or `Known to Firefox; no header in this response` if Firefox already knows the site |
-| Open https://crypto.cloudflare.com/cdn-cgi/trace | **ECH** agrees with the page: `Used` when it shows `sni=encrypted`, `Not used` when it shows `sni=plaintext` |
+| Open https://hsts.badssl.com/ (a test page that sends `Strict-Transport-Security`) | **HSTS:** `Yes`, with the duration from `max-age` in days and `includes subdomains` if the header has `includeSubDomains`. The hover text starts with the header as sent; compare it with the response headers in the Network panel (F12). |
+| Open https://preloaded-hsts.badssl.com/ (on Firefox's built-in HSTS preload list) | **HSTS:** `Yes, known to Firefox`, or the duration from the header if the page also sends one |
+| Open an https page whose response headers (F12 → Network) have no `Strict-Transport-Security` | **HSTS:** `No`, or `Yes, known to Firefox` if Firefox already knows the site |
+| Open https://crypto.cloudflare.com/cdn-cgi/trace | **ECH** agrees with the page: `Used` when it shows `sni=encrypted`, `Not used` when it shows `sni=plaintext`. The hover text explains each. |
 
 Firefox gets a site's ECH key from its DNS HTTPS record. Without DNS over HTTPS, whether that record can be read depends on the operating system and DNS server; on Windows 10, Firefox does not query it from the system DNS. If ECH is never used, turn on DNS over HTTPS (Settings → Privacy & Security), restart Firefox and retry.
 

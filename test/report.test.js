@@ -56,7 +56,7 @@ test("report of a page with a lower-level response", () => {
     "    Chain keys: not reported",
     "  Extensions and headers",
     "    ECH: Not used",
-    "    HSTS: Not used",
+    "    HSTS: No",
     "",
     "Warnings:",
     "  - some responses in this tab used a lower level than the page: TLS 1.2",

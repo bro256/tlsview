@@ -91,7 +91,7 @@ test("page section for a hybrid post-quantum page", () => {
     ] },
     { title: "Extensions and headers", rows: [
       ["ECH", "Not used"],
-      ["HSTS", "Known to Firefox; no header in this response"],
+      ["HSTS", "Yes, known to Firefox"],
     ] },
   ]);
   assert.deepEqual(v.warnings, []);
@@ -200,9 +200,23 @@ test("HSTS row", () => {
   const sts = [{ name: "strict-transport-security", value: "max-age=31536000; includeSubDomains; preload" }];
   const sent = buildView(tab([["main_frame", "https://a.example/", { ...TRAD13, hsts: false }, false, sts]]), "https://a.example/");
   const row = (v, term) => rows(v).find(([t]) => t === term)[1];
-  assert.equal(row(sent, "HSTS"), "Header sent: max-age=31536000 (365 days); includeSubDomains; preload");
+  assert.equal(row(sent, "HSTS"), "Yes, 365 days, includes subdomains");
   const none = buildView(tab([["main_frame", "https://a.example/", { ...TRAD13, hsts: false }]]), "https://a.example/");
-  assert.equal(row(none, "HSTS"), "Not used");
+  assert.equal(row(none, "HSTS"), "No");
+  // Firefox ignores HSTS headers from IP addresses.
+  for (const origin of ["https://192.0.2.1/", "https://[2001:db8::1]/"]) {
+    const ip = buildView(tab([["main_frame", origin, { ...TRAD13, hsts: false }, false, sts]]), origin);
+    assert.equal(row(ip, "HSTS"), "No: ignored for an IP address", origin);
+  }
+});
+
+test("ECH row: hover text", () => {
+  const hintOf = (usedEch) => buildView(tab([["main_frame", "https://a.example/", { ...TRAD13, usedEch }]]), "https://a.example/")
+    .page.sections.flatMap((x) => x.rows).find((r) => r.term === "ECH").hint;
+  assert.match(hintOf(true), /^The server name was sent encrypted \(RFC 9849\)/);
+  assert.equal(hintOf(false), "The server name was sent unencrypted.\n"
+    + "Firefox found no ECH configuration for the site (DNS HTTPS record, RFC 9460), ECH is off in Firefox, or the server did not accept it.");
+  assert.equal(hintOf(null), undefined);
 });
 
 test("ECH row", () => {
