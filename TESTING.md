@@ -113,8 +113,10 @@ Remove the imported root and delete the test profile afterwards.
 
 | Check | Expected |
 |---|---|
-| Open https://cbc.badssl.com/ (offers only CBC cipher suites) | **Encryption:** a CBC cipher with HMAC, e.g. `AES-128-CBC + HMAC-SHA1`; **AEAD:** `No` |
+| Open https://cbc.badssl.com/ (offers only CBC cipher suites, TLS 1.1 and 1.2) | **Encryption:** a CBC cipher with HMAC, e.g. `AES-256-CBC + HMAC-SHA1`; **AEAD:** `No ! MAC-then-encrypt`. **Confidentiality:** amber; its hover text ends with `The records also use CBC with MAC-then-encrypt, which RFC 9325 says SHOULD NOT be used.` |
+| Open https://static-rsa.badssl.com/ and check its cipher suite | With a `TLS_RSA_WITH_AES_*_CBC_SHA` suite: **AEAD:** `No ! MAC-then-encrypt`, and the same last line in the **Confidentiality** hover text. With a GCM suite: **AEAD:** `Yes`, no label. |
 | Open any TLS 1.3 site | **Encryption:** `AES-128-GCM`, `AES-256-GCM` or `ChaCha20-Poly1305`; **AEAD:** `Yes` |
+| https://tls-v1-0.badssl.com:1010/ with `enable-deprecated` | **AEAD:** `No`, no label: the protocol label covers TLS 1.0 |
 
 ## Connections Firefox reuses or reports differently
 

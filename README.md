@@ -109,26 +109,29 @@ TLS 1.0 is the lowest version Firefox can use. SSL 2.0 and SSL 3.0 cannot be ena
 | Label | Where | When |
 |---|---|---|
 | `✕ Deprecated` | Protocol | TLS 1.0 or 1.1 |
+| `! MAC-then-encrypt` | AEAD | CBC suite in TLS 1.2 |
 | `! Not post-quantum` | Key exchange title | Traditional key exchange in TLS 1.2 or 1.3 |
 | `✕ No forward secrecy` | Key exchange title | RSA key transport in TLS 1.2 |
 | `! P-256`, `✕ SHA-1`, `✕ MD5 and SHA-1` | Signature scheme | ECDSA P-256 handshake signature; deprecated signature hash |
 | `✕ Not verified` | Certificate | Certificate error overridden with an exception |
 | `! P-256 CA key` | Root, Intermediate | ECDSA P-256 CA key |
 
-A label marks the cause of the summary's colour, not every weakness: in TLS 1.0 and 1.1 the protocol is the cause, so the key exchange has no label.
+A label marks a cause that the summary's hover text names, not every weakness: in TLS 1.0 and 1.1 the protocol is the cause, so the key exchange and the record encryption have no label.
 
 ### Confidentiality and Authentication
 
-| Mark | Meaning | Confidentiality (key exchange) | Authentication (signature and certificate) |
+| Mark | Meaning | Confidentiality (protocol, key exchange, record encryption) | Authentication (signature and certificate) |
 |---|---|---|---|
 | ✓ green | Post-quantum | ML-KEM hybrid or pure ML-KEM | ML-DSA handshake signature, and every key in the certificate chain is ML-DSA |
 | no mark, grey | No known risk today, or not determined | Not determined | Traditional signature (ECDSA P-384 or P-521, RSA-PSS, RSA PKCS#1); ML-DSA signature with traditional keys in the chain; RSA key transport |
-| ! amber | A risk today | Any traditional key exchange, TLS 1.2 or 1.3 | ECDSA signature with a P-256 key; an ECDSA P-256 CA key (intermediate or root) in the chain, whether the root is built into Firefox or added to this computer |
+| ! amber | A risk today | Any traditional key exchange, TLS 1.2 or 1.3; CBC with MAC-then-encrypt in TLS 1.2 (RFC 9325) | ECDSA signature with a P-256 key; an ECDSA P-256 CA key (intermediate or root) in the chain, whether the root is built into Firefox or added to this computer |
 | ✕ red | Broken or deprecated by a published standard | No HTTPS; TLS 1.0 or 1.1 (RFC 8996); RSA key transport, which has no forward secrecy | No HTTPS; certificate error overridden; SHA-1 signature (RFC 9155); MD5 and SHA-1 signature of TLS 1.0 and 1.1 (RFC 8996) |
 
 Hovering a line shows its reason in one or two sentences, with its source. When the colour comes from something other than the line's value, such as a P-256 CA key under a P-384 signature, the reason for the colour comes first. Hovering a value in the details explains it, one part per line: what it means, the reason for its label, and Firefox's own name for it when that differs from the IANA name. Hovering a label in a section title gives its reason.
 
 Why a traditional key exchange is amber but a traditional signature is grey: traffic recorded today can be decrypted once a quantum computer exists, so a traditional key exchange is a risk already. A signature can only be forged during a connection, so a quantum computer cannot impersonate a server in a connection that is over. ECDSA P-256 is amber because 256-bit elliptic curves are not in NSA's CNSA suites (CNSA 1.0, released in 2016, allows only P-384 for ECDH and ECDSA; RFC 9151) and NSA's advisory *Immediate Actions to Push Toward Post-Quantum* (2 December 2026) asks to flag them in cryptographic inventories. A P-256 CA key is amber for the same reason, and because whoever derives a CA's private key from its public key can issue certificates that chain to it. That risk does not depend on who runs the CA, so a P-256 CA key under a root added to this computer, such as an enterprise PKI, is amber too. Root programs have begun deprecating P-256 CA keys: Apple Root Program Policy 2.1 (10 December 2026) sets "deprecation dates for ECDSA P-256 keys in CA Certificates", and Chrome (3 December 2026), Edge (4 December 2026) and Apple announced that they stop trusting P-256 CA keys by 15 March 2027, Chrome and Apple for CAs in their root programs; by 15 December 2026 Mozilla had announced no such date for Firefox. The hover texts leave out dates and vendor names, so they do not go out of date. Red is used only where a published standard deprecates something; P-256 is not called broken.
+
+Record encryption is rated only in TLS 1.2: TLS 1.0 and 1.1 have only CBC suites and are red as a whole, and TLS 1.3 allows only AEAD. CBC is amber: RFC 9325 (BCP 195) says a CBC suite SHOULD NOT be used unless encrypt-then-MAC (RFC 7366) is negotiated, and NSS does not implement it. A correct constant-time implementation has no known practical attack, but the risk depends on the server's implementation, which TLSView cannot see. Every TLS 1.2 connection is already amber or red for its key exchange, so CBC adds a label and a line in the hover text, not a colour. Firefox offers 3DES only with RSA key transport and only when deprecated TLS versions are enabled, so a 3DES connection is already red for its key exchange or its protocol and has no rule of its own.
 
 ### Details
 
@@ -137,7 +140,7 @@ Why a traditional key exchange is amber but a traditional signature is grey: tra
 | Connection | Protocol | TLS version |
 | | Cipher suite | As reported by Firefox, e.g. `TLS_AES_128_GCM_SHA256`. The hover text names its parts: in TLS 1.3 the AEAD and the HKDF hash only; in TLS 1.2 and earlier also the key exchange, the authentication and the key derivation (the PRF, built from HMAC). |
 | | Encryption | Record encryption from the cipher suite: `AES-128-GCM`, `ChaCha20-Poly1305`, or for CBC suites the cipher and HMAC, e.g. `AES-128-CBC + HMAC-SHA1` |
-| | AEAD | `Yes` for GCM, CCM and ChaCha20-Poly1305; `No` for CBC. NSS, Firefox's TLS library, does not implement encrypt-then-MAC (RFC 7366), so CBC suites always use MAC-then-encrypt. |
+| | AEAD | `Yes` for GCM, CCM and ChaCha20-Poly1305; `No` for CBC. NSS, Firefox's TLS library, does not implement encrypt-then-MAC (RFC 7366), so CBC suites always use MAC-then-encrypt: `! MAC-then-encrypt` in TLS 1.2. |
 | Key exchange | Group | IANA group name, with Firefox's name in the hover text and the report if different; `None: RSA key transport uses no group` for `TLS_RSA_WITH_*` cipher suites |
 | | Components or Algorithm | **Components** for a PQ/T hybrid, e.g. `X25519 + ML-KEM-768`; **Algorithm** otherwise, e.g. `ECDHE, X25519` or `ML-KEM-1024`. The hover text gives the mechanism of each part (key agreement or key encapsulation), its security (the NIST security category for ML-KEM; the security strength against classical computers for ECDHE and DHE, from NIST SP 800-57 Part 1 or RFC 7748 for X25519), the IANA reference, and the sizes of the key shares and the shared secret, with the parts in the order they are sent and combined (RFC 10024). |
 | | Forward secrecy | `Yes` for an ephemeral key exchange: ECDHE or DHE cipher suites in TLS 1.2 and earlier, and every TLS 1.3 connection Firefox makes. TLS 1.3 also allows PSK-only resumption (`psk_ke`) without forward secrecy, but Firefox resumes sessions only with `psk_dhe_ke`. `No` for RSA key transport. |
@@ -202,6 +205,8 @@ TLSView collects and transmits no data. Each tab's record is kept in `storage.se
 | PQ/T hybrid groups for TLS 1.3 | [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024) |
 | Hybrid key exchange design in TLS 1.3 | [RFC 9954](https://www.rfc-editor.org/rfc/rfc9954) |
 | MD5 and SHA-1 signature deprecation in TLS 1.2 | [RFC 9155](https://www.rfc-editor.org/rfc/rfc9155) |
+| Recommendations for TLS (BCP 195) | [RFC 9325](https://www.rfc-editor.org/rfc/rfc9325) |
+| Encrypt-then-MAC | [RFC 7366](https://www.rfc-editor.org/rfc/rfc7366) |
 | CNSA 2.0 | [NSA announcement](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/3148990/) |
 | NSA advisory of 2 December 2026 | *Immediate Actions to Push Toward Post-Quantum* (PP-26-4956), NSA |
 | Pure ML-KEM groups for TLS 1.3 | [draft-ietf-tls-mlkem](https://datatracker.ietf.org/doc/draft-ietf-tls-mlkem/) |

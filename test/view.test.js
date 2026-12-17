@@ -566,3 +566,12 @@ test("hover texts: short sentences", () => {
     assert.match(line, /^[A-Z0-9].*\.$/, line);
   }
 });
+
+// The CBC label sits on the AEAD row.
+test("labels: record encryption", () => {
+  const page = (info) => buildView(tab([["main_frame", "https://a.example/", { ...TLS12, ...info }]]), "https://a.example/");
+  const cbc = page({ cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" });
+  assert.deepEqual([tagOf(cbc, "AEAD").level, tagOf(cbc, "AEAD").text], ["warn", "MAC-then-encrypt"]);
+  assert.equal(tagOf(cbc, "Encryption"), null);
+  assert.equal(tagOf(page({}), "AEAD"), null);
+});

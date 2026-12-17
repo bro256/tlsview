@@ -124,3 +124,10 @@ test("report: label of a section", () => {
   const text = reportText(view([["main_frame", "https://a.example/", { ...TLS13, keaGroupName: "x25519", signatureSchemeName: "RSA-PSS-SHA256" }]]), META);
   assert.match(text, /\n {2}Key exchange \[! Not post-quantum\]\n {4}Group: x25519\n/);
 });
+
+// Labels of the record encryption are printed after their values.
+test("report: CBC label", () => {
+  const text = reportText(view([["main_frame", "https://a.example/", { ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" }]]), META);
+  assert.match(text, /\n {4}Encryption: AES-128-CBC \+ HMAC-SHA1\n {4}AEAD: No \[! MAC-then-encrypt\]\n/);
+  assert.match(text, /\n {4}The records also use CBC with MAC-then-encrypt, which RFC 9325 says SHOULD NOT be used\.\n/);
+});

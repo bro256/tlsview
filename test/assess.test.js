@@ -5,6 +5,7 @@ import { newTabState, recordResponse } from "../lib/tabstate.js";
 import { summarize } from "../lib/ladder.js";
 import {
   confidentialityOf, authenticationOf, keyExchangeTag, signatureTag, chainKeyRows, CONFIDENTIALITY_HINT, AUTHENTICATION_HINT, protocolTag, certificateTag,
+  aeadTag,
 } from "../lib/assess.js";
 
 const TLS13 = { state: "secure", protocolVersion: "TLSv1.3", cipherSuite: "TLS_AES_128_GCM_SHA256" };
@@ -275,4 +276,50 @@ test("ECDSA curve: from the scheme in TLS 1.3, from the server key in TLS 1.2", 
   // A P-256 key signing with SHA-384.
   assert.deepEqual(a(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])), ["warn", "Traditional: ECDSA P-256"]);
   assert.equal(signatureTag(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])).text, "P-256");
+});
+
+// Record encryption is rated only in TLS 1.2. CBC is MAC-then-encrypt in
+// Firefox (NSS has no encrypt-then-MAC): amber, named in the summary's hover
+// text.
+const KEX = "Traffic recorded today could be decrypted by a future cryptographically relevant quantum computer (harvest now, decrypt later).";
+const RSA_KT = "Anyone who gets the server's RSA private key can decrypt recorded traffic, no quantum computer needed. Removed in TLS 1.3.";
+const CBC_ALSO = "The records also use CBC with MAC-then-encrypt, which RFC 9325 says SHOULD NOT be used.";
+const CBC = "RFC 9325 (BCP 195): CBC SHOULD NOT be used without encrypt-then-MAC (RFC 7366), which NSS, Firefox's TLS library, does not implement.";
+
+test("record encryption: CBC in TLS 1.2", () => {
+  const cbc = main({ ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", keaGroupName: "x25519" });
+  assert.deepEqual(confidentialityOf(cbc), { level: "warn", value: "Not post-quantum: x25519", hint: `${KEX}\n${CBC_ALSO}` });
+  assert.deepEqual(aeadTag(cbc), { level: "warn", text: "MAC-then-encrypt", hint: CBC });
+  // The key exchange label keeps its own reason.
+  assert.equal(keyExchangeTag(cbc).hint, KEX);
+
+  const rsa = main({ ...TLS12, cipherSuite: "TLS_RSA_WITH_AES_256_CBC_SHA" });
+  assert.deepEqual(confidentialityOf(rsa), { level: "bad", value: "No forward secrecy: RSA key transport", hint: `${RSA_KT}\n${CBC_ALSO}` });
+  assert.equal(aeadTag(rsa).text, "MAC-then-encrypt");
+  assert.equal(keyExchangeTag(rsa).hint, RSA_KT);
+
+  // 3DES, offered by Firefox only with RSA key transport: red already, and
+  // CBC like any other.
+  const des = main({ ...TLS12, cipherSuite: "TLS_RSA_WITH_3DES_EDE_CBC_SHA" });
+  assert.deepEqual(confidentialityOf(des), { level: "bad", value: "No forward secrecy: RSA key transport", hint: `${RSA_KT}\n${CBC_ALSO}` });
+  assert.equal(aeadTag(des).text, "MAC-then-encrypt");
+
+  for (const cipherSuite of ["TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256", "TLS_RSA_WITH_AES_128_GCM_SHA256"]) {
+    const gcm = main({ ...TLS12, cipherSuite, keaGroupName: "x25519" });
+    assert.equal(aeadTag(gcm), null, cipherSuite);
+    assert.equal(confidentialityOf(gcm).hint.includes("CBC"), false, cipherSuite);
+  }
+  // An unknown suite is not rated.
+  assert.equal(aeadTag(main({ ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_ARIA_128_CBC_SHA256", keaGroupName: "x25519" })), null);
+});
+
+test("record encryption: not rated outside TLS 1.2", () => {
+  // TLS 1.0 and 1.1 have only CBC suites: the protocol is the cause.
+  for (const cipherSuite of ["TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", "TLS_RSA_WITH_3DES_EDE_CBC_SHA"]) {
+    const legacy = main({ state: "secure", protocolVersion: "TLSv1", cipherSuite, keaGroupName: "P256" });
+    assert.equal(confidentialityOf(legacy).hint, "TLS 1.0 and 1.1 are deprecated by RFC 8996 (2021).", cipherSuite);
+    assert.equal(aeadTag(legacy), null, cipherSuite);
+  }
+  assert.equal(aeadTag(main({ ...TLS13, keaGroupName: "x25519" })), null);
+  assert.equal(CONFIDENTIALITY_HINT, "Can the traffic be decrypted, now or later? Rated by the TLS version, the key exchange and the record encryption.");
 });
