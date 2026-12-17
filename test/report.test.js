@@ -39,7 +39,7 @@ test("report of a page with a lower-level response", () => {
     "This page: TLS 1.3 · hybrid post-quantum key exchange",
     "  Confidentiality: \u2713 Post-quantum: ML-KEM hybrid",
     "    Traditional + ML-KEM (FIPS 203). Secure as long as either part is unbroken (RFC 9954).",
-    "  Authentication: ! Traditional: 256-bit ECC (ECDSA P-256)",
+    "  Authentication: ! Traditional: ECDSA P-256",
     "    256-bit curves are not in NSA's CNSA suites; CNSA 1.0 requires P-384.",
     "  Connection",
     "    Protocol: TLS 1.3",
@@ -47,14 +47,14 @@ test("report of a page with a lower-level response", () => {
     "    Encryption: AES-128-GCM",
     "    AEAD: Yes",
     "  Key exchange",
-    "    Key exchange: X25519MLKEM768 (Firefox: mlkem768x25519) [\u2713 Post-quantum]",
+    "    Group: X25519MLKEM768 (Firefox name: mlkem768x25519)",
     "    Components: X25519 + ML-KEM-768",
     "    Forward secrecy: Yes",
     "  Authentication",
-    "    Signature scheme: ecdsa_secp256r1_sha256 (Firefox: ECDSA-P256-SHA256) [! 256-bit ECC]",
+    "    Signature scheme: ecdsa_secp256r1_sha256 (Firefox name: ECDSA-P256-SHA256) [! P-256]",
     "    Algorithm: ECDSA, P-256, SHA-256",
     "    Certificate: Verified by Firefox",
-    "    Chain: not reported",
+    "      Chain: not reported",
     "  Extensions and headers",
     "    ECH: Not used",
     "    HSTS: No",
@@ -115,6 +115,12 @@ test("report: chain without certificate names", () => {
     { subject: "CN=Contoso Root CA", issuer: "CN=Contoso Root CA", rawDER: der("rsa-4096"), isBuiltInRoot: true },
   ];
   const text = reportText(view([["main_frame", "https://a.example/", { ...PQT, certificates }]]), META);
-  assert.match(text, /\n {4}Root: RSA 4096, built into Firefox; signed with Ed25519\n {4}Intermediate: EC P-256 \[! P-256 CA key\]; signed with Ed25519\n {4}Server: EC P-384; signed with Ed25519\n/);
+  assert.match(text, /\n {6}Root: RSA 4096, built into Firefox; signed with Ed25519\n {6}Intermediate: EC P-256 \[! P-256 CA key\]; signed with Ed25519\n {6}Server: EC P-384; signed with Ed25519\n/);
   assert.doesNotMatch(text, /Contoso|Subject CN|Issuer CN/);
+});
+
+// A label on a section is printed after its title.
+test("report: label of a section", () => {
+  const text = reportText(view([["main_frame", "https://a.example/", { ...TLS13, keaGroupName: "x25519", signatureSchemeName: "RSA-PSS-SHA256" }]]), META);
+  assert.match(text, /\n {2}Key exchange \[! Not post-quantum\]\n {4}Group: x25519\n/);
 });

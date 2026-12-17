@@ -56,8 +56,8 @@ function keepNamesTogether(text) {
 // only signal: each level also has a symbol, and the text says the rest.
 const SYMBOL = { good: "\u2713", warn: "!", bad: "\u2715", info: "" };
 
-// A short label after a value, e.g. "! 256-bit ECC". Its reason is in the
-// hover text of the whole value (rowHint).
+// A short label naming a finding, e.g. "! P-256", after a value or a
+// section title. Its reason is in the hover text (rowHint, or the title's).
 function renderTag(tag) {
   const symbol = SYMBOL[tag.level];
   return el("span", {
@@ -69,7 +69,7 @@ function renderTag(tag) {
 // Hover text of a details row, one part per line: what the value means,
 // the reason for its label, and Firefox's own name. Empty if none.
 function rowHint(row) {
-  return [row.hint, row.tag?.hint, row.firefox && `Firefox: ${row.firefox}`]
+  return [row.hint, row.tag?.hint, row.firefox && `Firefox name: ${row.firefox}`]
     .filter(Boolean).join("\n");
 }
 
@@ -87,9 +87,13 @@ function renderDetails(section) {
       dd.title = hint;
       dd.classList.add("has-hint");
     }
-    rows.push(el("dt", { text: row.term }), dd);
+    // Rows of the certificate chain are indented under Certificate.
+    rows.push(el("dt", { text: row.term, className: row.sub ? "sub" : "" }), dd);
   }
-  return [el("h3", { text: section.title }), el("dl", {}, rows)];
+  const heading = el("h3", {}, [section.title]);
+  // A finding about the whole section, e.g. "! Not post-quantum".
+  if (section.tag) heading.append(" ", el("span", { title: section.tag.hint, className: "has-hint" }, [renderTag(section.tag)]));
+  return [heading, el("dl", {}, rows)];
 }
 
 // Confidentiality and Authentication, each with its level, explained on

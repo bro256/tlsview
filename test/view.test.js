@@ -66,11 +66,13 @@ test("page section for a hybrid post-quantum page", () => {
   assert.equal(v.page.headline, "TLS 1.3 · hybrid post-quantum key exchange");
   assert.deepEqual(v.page.summary.map((s) => [s.title, s.level, s.value]), [
     ["Confidentiality", "good", "Post-quantum: ML-KEM hybrid"],
-    ["Authentication", "warn", "Traditional: 256-bit ECC (ECDSA P-256)"],
+    ["Authentication", "warn", "Traditional: ECDSA P-256"],
   ]);
   assert.equal(v.page.summary[0].titleHint, assess.CONFIDENTIALITY_HINT);
-  assert.deepEqual(tagOf(v, "Key exchange"), { level: "good", text: "Post-quantum", hint: v.page.summary[0].hint });
-  assert.deepEqual(tagOf(v, "Signature scheme"), { level: "warn", text: "256-bit ECC", hint: v.page.summary[1].hint });
+  // Green is shown only in the summary: no label on the key exchange.
+  assert.equal(tagOf(v, "Group"), null);
+  assert.equal(v.page.sections.find((x) => x.title === "Key exchange").tag, undefined);
+  assert.deepEqual(tagOf(v, "Signature scheme"), { level: "warn", text: "P-256", hint: v.page.summary[1].hint });
   assert.deepEqual(withoutTags(v.page.sections), [
     { title: "Connection", rows: [
       ["Protocol", "TLS 1.3"],
@@ -79,7 +81,7 @@ test("page section for a hybrid post-quantum page", () => {
       ["AEAD", "Yes"],
     ] },
     { title: "Key exchange", rows: [
-      ["Key exchange", "X25519MLKEM768"],
+      ["Group", "X25519MLKEM768"],
       ["Components", "X25519 + ML-KEM-768"],
       ["Forward secrecy", "Yes"],
     ] },
@@ -130,13 +132,13 @@ test("headline and key exchange type per step", () => {
 
 test("key exchange shows one name when IANA and Firefox names are equal", () => {
   const v = buildView(tab([["main_frame", "https://a.example/", TRAD13]]), "https://a.example/");
-  assert.deepEqual(rows(v)[4], ["Key exchange", "x25519"]);
+  assert.deepEqual(rows(v)[4], ["Group", "x25519"]);
 });
 
 test("key exchange shows the reported name when the registry does not know it", () => {
   const v = buildView(tab([["main_frame", "https://a.example/", { ...TLS13, keaGroupName: "unknown group" }]]),
     "https://a.example/");
-  assert.deepEqual(rows(v)[4], ["Key exchange", "unknown group"]);
+  assert.deepEqual(rows(v)[4], ["Group", "unknown group"]);
 });
 
 test("page section for plain HTTP and for an unknown key exchange", () => {
@@ -146,8 +148,8 @@ test("page section for plain HTTP and for an unknown key exchange", () => {
 
   const unknown = buildView(tab([["main_frame", "https://a.example/", NO_GROUP]]), "https://a.example/");
   assert.equal(unknown.page.icon, "icons/step-unknown.svg");
-  assert.deepEqual(rows(unknown).map((r) => r[0]), ["Protocol", "Cipher suite", "Encryption", "AEAD", "Key exchange", "Forward secrecy", "Signature scheme", "Certificate", "Chain", "ECH", "HSTS"]);
-  assert.deepEqual(rows(unknown)[4], ["Key exchange", "not reported"]);
+  assert.deepEqual(rows(unknown).map((r) => r[0]), ["Protocol", "Cipher suite", "Encryption", "AEAD", "Group", "Forward secrecy", "Signature scheme", "Certificate", "Chain", "ECH", "HSTS"]);
+  assert.deepEqual(rows(unknown)[4], ["Group", "not reported"]);
   assert.deepEqual(rows(unknown)[5], ["Forward secrecy", "not determined"]);
 });
 
@@ -235,9 +237,31 @@ test("RSA key transport: key exchange row", () => {
     ["Cipher suite", "TLS_RSA_WITH_AES_128_GCM_SHA256"],
     ["Encryption", "AES-128-GCM"],
     ["AEAD", "Yes"],
-    ["Key exchange", "RSA key transport"],
+    ["Group", "None: RSA key transport uses no group"],
     ["Forward secrecy", "No"],
   ]);
+  // The whole key exchange is the cause, so the label is on the section.
+  const kx = v.page.sections.find((x) => x.title === "Key exchange");
+  assert.deepEqual([kx.tag.level, kx.tag.text], ["bad", "No forward secrecy"]);
+  assert.equal(kx.rows[0].tag, undefined);
+});
+
+// Labels mark amber and red findings where they come from: a section for
+// the whole key exchange, a row for a single item.
+test("labels: section and row placement", () => {
+  const view = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/").page;
+  const traditional = view(TRAD13);
+  assert.deepEqual(traditional.sections.find((x) => x.title === "Key exchange").tag,
+    { level: "warn", text: "Not post-quantum", hint: traditional.summary[0].hint });
+  const legacy = view({ state: "secure", protocolVersion: "TLSv1", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", keaGroupName: "P256", signatureSchemeName: "RSA-PKCS1-SHA1MD5" });
+  assert.equal(legacy.sections.find((x) => x.title === "Key exchange").tag, undefined);
+  const legacyRows = legacy.sections.flatMap((x) => x.rows);
+  assert.deepEqual(legacyRows.find((r) => r.term === "Protocol").tag.text, "Deprecated");
+  assert.deepEqual(legacyRows.find((r) => r.term === "Signature scheme").tag.text, "MD5 and SHA-1");
+  const exception = view({ ...TRAD13, isUntrusted: true }).sections.flatMap((x) => x.rows);
+  assert.deepEqual(exception.find((r) => r.term === "Certificate").tag.text, "Not verified");
+  // The chain is indented under Certificate.
+  assert.equal(exception.find((r) => r.term === "Chain").sub, true);
 });
 
 const CERT_OK = ["Certificate", "Verified by Firefox"];
@@ -256,7 +280,7 @@ test("signature scheme: IANA name, Firefox name and type", () => {
   assert.deepEqual(auth({ ...TRAD13, signatureSchemeName: "RSA-PKCS1-SHA1MD5" }), [
     ["Signature scheme", "RSA-PKCS1-SHA1MD5", {
       level: "bad", text: "MD5 and SHA-1",
-      hint: "The MD5 and SHA-1 signature of TLS 1.0 and 1.1, deprecated by RFC 8996 (2021).",
+      hint: "The MD5 and SHA-1 signature of TLS 1.0 and 1.1, protocols deprecated by RFC 8996 (2021).",
     }],
     ["Algorithm", "RSA PKCS #1 v1.5, MD5 + SHA-1"],
     CERT_OK,
@@ -396,9 +420,9 @@ test("signature algorithm: value and hover text", () => {
     /^The RSA signature of TLS 1\.0 and 1\.1: PKCS #1 v1\.5 over the MD5 and SHA-1 hashes, concatenated \(RFC 4346\)\.$/);
 
   assert.deepEqual(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-65" }),
-    { value: "ML-DSA-65", hint: "ML-DSA-65 (FIPS 204): NIST category 3.\n1952-byte public key, 3309-byte signature." });
-  assert.match(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-44" }).hint, /category 2\.\n1312-byte public key, 2420-byte signature\.$/);
-  assert.match(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-87" }).hint, /category 5\.\n2592-byte public key, 4627-byte signature\.$/);
+    { value: "ML-DSA-65", hint: "ML-DSA-65: NIST security category 3 (FIPS 204).\n1952-byte public key, 3309-byte signature." });
+  assert.match(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-44" }).hint, /category 2 \(FIPS 204\)\.\n1312-byte public key, 2420-byte signature\.$/);
+  assert.match(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-87" }).hint, /category 5 \(FIPS 204\)\.\n2592-byte public key, 4627-byte signature\.$/);
 
   assert.equal(alg({ ...TRAD13, signatureSchemeName: "unknown signature" }), null);
   assert.equal(alg({ ...TRAD13, signatureSchemeName: null }), null);
@@ -411,15 +435,15 @@ test("rows: hover texts and Firefox's names", () => {
   const get = (info, term) => rowsOf(info).find((r) => r.term === term);
 
   // Firefox's name moves out of the value; it is kept only when it differs.
-  assert.equal(get(PQT, "Key exchange").firefox, "mlkem768x25519");
-  assert.equal(get(TRAD13, "Key exchange").firefox, undefined);
+  assert.equal(get(PQT, "Group").firefox, "mlkem768x25519");
+  assert.equal(get(TRAD13, "Group").firefox, undefined);
   assert.deepEqual([get(PQT, "Signature scheme").value, get(PQT, "Signature scheme").firefox],
     ["ecdsa_secp256r1_sha256", "ECDSA-P256-SHA256"]);
   assert.equal(get({ ...TRAD13, signatureSchemeName: "RSA-PKCS1-SHA1MD5" }, "Signature scheme").firefox, undefined);
 
-  assert.equal(get(PQT, "Protocol").hint, "Current TLS version (RFC 9846), the only one with ML-KEM groups.");
-  assert.equal(get(TLS12, "Protocol").hint, "RFC 5246. No ML-KEM groups: they exist only in TLS 1.3.");
-  assert.equal(get({ ...TLS12, protocolVersion: "TLSv1.1" }, "Protocol").hint, "TLS 1.1, deprecated by RFC 8996 (2021).");
+  assert.equal(get(PQT, "Protocol").hint, "TLS 1.3 (RFC 9846), the current version and the only one with ML-KEM groups.");
+  assert.equal(get(TLS12, "Protocol").hint, "TLS 1.2 (RFC 5246). No ML-KEM groups: they exist only in TLS 1.3.");
+  assert.equal(get({ ...TLS12, protocolVersion: "TLSv1.1" }, "Protocol").hint, "TLS 1.1 (RFC 4346), deprecated by RFC 8996 (2021).");
 
   assert.equal(get(PQT, "Cipher suite").hint,
     "AES-128-GCM with SHA-256 for HKDF. Key exchange and signature are negotiated separately (TLS 1.3).");
@@ -443,7 +467,7 @@ test("rows: hover texts and Firefox's names", () => {
   ].join("\n"));
   assert.equal(get({ ...TLS13, cipherSuite: "TLS_SM4_GCM_SM3" }, "Cipher suite").hint, undefined);
 
-  assert.equal(get(PQT, "AEAD").hint, "Encryption and integrity in one algorithm. TLS 1.3 allows only AEAD.");
+  assert.equal(get(PQT, "AEAD").hint, "Authenticated encryption: one algorithm gives confidentiality and integrity. TLS 1.3 allows only AEAD.");
   assert.equal(get(rsa, "AEAD").hint, "CBC with HMAC, MAC-then-encrypt: led to attacks such as Lucky Thirteen. Not in TLS 1.3.");
   assert.match(get(PQT, "Forward secrecy").hint, /^Ephemeral key exchange: a later leak of the server's private key/);
   assert.equal(get(rsa, "Forward secrecy").hint, "Anyone who later gets the server's RSA private key can decrypt recorded traffic.");
@@ -467,8 +491,8 @@ test("key exchange components: hover text", () => {
   ).page.sections.find((x) => x.title === "Key exchange").rows[1].hint;
 
   assert.equal(hint("mlkem768x25519"), [
-    "PQ/T hybrid: X25519 key agreement + ML-KEM-768 key encapsulation, RFC 10024.",
-    "ML-KEM-768: NIST category 3 (FIPS 203).",
+    "PQ/T hybrid: X25519 key agreement + ML-KEM-768 key encapsulation (RFC 10024).",
+    "ML-KEM-768: NIST security category 3 (FIPS 203).",
     "X25519: about 128-bit classical security (RFC 7748); not quantum-safe.",
     "Client share: 1184-byte ML-KEM-768 encapsulation key + 32-byte X25519 public key = 1216 bytes.",
     "Server share: 1088-byte ML-KEM-768 ciphertext + 32-byte X25519 public key = 1120 bytes.",
@@ -486,18 +510,18 @@ test("key exchange components: hover text", () => {
     "Server share: 97-byte P-384 public key + 1568-byte ML-KEM-1024 ciphertext = 1665 bytes.",
     "Shared secret: 48-byte P-384 secret + 32-byte ML-KEM-1024 secret = 80 bytes.",
   ]);
-  assert.match(hint("secp384r1mlkem1024"), /\nML-KEM-1024: NIST category 5 \(FIPS 203\)\.\nP-384: 192-bit classical security \(NIST SP 800-57\); not quantum-safe\.\n/);
+  assert.match(hint("secp384r1mlkem1024"), /\nML-KEM-1024: NIST security category 5 \(FIPS 203\)\.\nP-384: 192-bit classical security \(NIST SP 800-57\); not quantum-safe\.\n/);
 
   assert.equal(hint("mlkem1024"), [
-    "Post-quantum only: ML-KEM-1024 key encapsulation, draft-ietf-tls-mlkem (approved, not yet an RFC).",
-    "ML-KEM-1024: NIST category 5 (FIPS 203).",
+    "Post-quantum only: ML-KEM-1024 key encapsulation (draft-ietf-tls-mlkem, approved, not yet an RFC).",
+    "ML-KEM-1024: NIST security category 5 (FIPS 203).",
     "Client share: 1568-byte ML-KEM-1024 encapsulation key.",
     "Server share: 1568-byte ML-KEM-1024 ciphertext.",
     "Shared secret: 32-byte ML-KEM-1024 secret.",
   ].join("\n"));
 
   assert.equal(hint("x25519"), [
-    "Traditional key agreement, RFC 9846; RFC 8422.",
+    "Traditional: ECDHE key agreement (RFC 9846; RFC 8422).",
     "X25519: about 128-bit classical security (RFC 7748); not quantum-safe.",
     "Public keys: 32 bytes each side.",
   ].join("\n"));
@@ -505,12 +529,12 @@ test("key exchange components: hover text", () => {
   assert.match(hint("P521", "TLSv1.2"), /\nP-521: 256-bit classical security .*\nPublic keys: 133 bytes each side \(uncompressed\)\.$/);
   // Finite-field public values are padded in TLS 1.3 only: no size given.
   assert.equal(hint("FF 3072", "TLSv1.2"), [
-    "Traditional key agreement, RFC 7919.",
+    "Traditional: DHE key agreement (RFC 7919).",
     "FFDHE-3072: 128-bit classical security (NIST SP 800-57); not quantum-safe.",
   ].join("\n"));
   assert.match(hint("FF 2048", "TLSv1.2"), /\nFFDHE-2048: 112-bit classical security/);
   assert.equal(hint("custom", "TLSv1.2"),
-    "Traditional DHE key agreement with a server-chosen prime, not an RFC 7919 group. Not quantum-safe.");
+    "Traditional: DHE key agreement with a server-chosen prime, not an RFC 7919 group. Not quantum-safe.");
   assert.equal(hint("xyber768d00"),
     "Obsolete pre-standard hybrid: X25519 + round-3 Kyber768, not FIPS 203 ML-KEM. Not supported by current Firefox.");
   assert.equal(hint("none"), undefined);

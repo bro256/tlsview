@@ -1,9 +1,9 @@
 :root {
   /* Assessment levels (lib/assess.js): line colour, symbol colour, and
      label background, text and border. */
-  --good-line: #16a34a; --good-bg: #ecfdf3; --good-text: #166534; --good-border: #bbf7d0;
-  --warn-tag-bg: #fffbeb; --warn-tag-text: #92400e; --warn-tag-border: #fcd34d; --warn-sym: #d97706;
-  --bad-line: #dc2626; --bad-bg: #fef2f2; --bad-text: #991b1b; --bad-border: #fecaca;
+  --good-line: #16a34a; --good-text: #166534;
+  --warn-tag-text: #92400e; --warn-sym: #d97706;
+  --bad-line: #dc2626; --bad-text: #991b1b;
   --info-line: #9ca3af;
   --bg: #ffffff;
   --bg-soft: #f4f5f7;
@@ -32,9 +32,9 @@
     --note-bg: #1e2433;
     --note-line: #60a5fa;
     --note-text: #bfdbfe;
-    --good-line: #22c55e; --good-bg: #183424; --good-text: #bbf7d0; --good-border: #22543a;
-    --warn-tag-bg: #302a1c; --warn-tag-text: #fde68a; --warn-tag-border: #6b5a1f; --warn-sym: #f59e0b;
-    --bad-line: #ef4444; --bad-bg: #3a1f22; --bad-text: #fecaca; --bad-border: #6b2b30;
+    --good-line: #22c55e; --good-text: #bbf7d0;
+    --warn-tag-text: #fde68a; --warn-sym: #f59e0b;
+    --bad-line: #ef4444; --bad-text: #fecaca;
     --info-line: #6b7280;
   }
 }
@@ -148,20 +148,21 @@ h2 .count { text-transform: none; letter-spacing: 0; font-weight: 400; font-vari
 .assess-bad .sym { color: var(--bad-line); }
 
 /* Short labels after values, e.g. "! 256-bit ECC". */
+/* A label naming a finding: its symbol and word in the finding's colour. */
 .tag {
   display: inline-block;
-  padding: 0 6px;
-  border: 1px solid;
-  border-radius: 9px;
   font-size: 11px;
   font-weight: 600;
-  line-height: 15px;
   white-space: nowrap;
 }
-.tag-good { background: var(--good-bg); color: var(--good-text); border-color: var(--good-border); }
-.tag-warn { background: var(--warn-tag-bg); color: var(--warn-tag-text); border-color: var(--warn-tag-border); }
-.tag-bad { background: var(--bad-bg); color: var(--bad-text); border-color: var(--bad-border); }
-.tag-info { background: var(--bg-soft); color: var(--muted); border-color: var(--line); }
+.tag-good { color: var(--good-text); }
+.tag-warn { color: var(--warn-tag-text); }
+.tag-bad { color: var(--bad-text); }
+.tag-info { color: var(--muted); }
+/* In a section title, a label keeps the details' letter case and spacing. */
+h3 .tag { margin-left: 4px; line-height: 1; text-transform: none; letter-spacing: normal; }
+/* Rows of the certificate chain, under Certificate. */
+dt.sub { padding-left: 14px; }
 
 h3 {
   margin: 8px 0 3px;
