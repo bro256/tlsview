@@ -51,7 +51,7 @@ test("report of a page with a lower-level response", () => {
     "    Components: X25519 + ML-KEM-768",
     "    Forward secrecy: Yes",
     "  Authentication",
-    "    Signature scheme: ecdsa_secp256r1_sha256 (Firefox name: ECDSA-P256-SHA256) [! P-256]",
+    "    Signature scheme: ecdsa_secp256r1_sha256 (Firefox name: ECDSA-P256-SHA256)",
     "    Algorithm: ECDSA, P-256, SHA-256",
     "    Certificate: Verified by Firefox",
     "      Chain: not reported",
@@ -115,22 +115,25 @@ test("report: chain without certificate names", () => {
     { subject: "CN=Contoso Root CA", issuer: "CN=Contoso Root CA", rawDER: der("rsa-4096"), isBuiltInRoot: true },
   ];
   const text = reportText(view([["main_frame", "https://a.example/", { ...PQT, certificates }]]), META);
-  assert.match(text, /\n {6}Root: RSA 4096, built into Firefox; signed with Ed25519\n {6}Intermediate: EC P-256 \[! P-256 CA key\]; signed with Ed25519\n {6}Server: EC P-384; signed with Ed25519\n/);
+  assert.match(text, /\n {6}Root: RSA 4096, built into Firefox; signed with Ed25519\n {6}Intermediate: EC P-256; signed with Ed25519\n {6}Server: EC P-384; signed with Ed25519\n/);
   assert.doesNotMatch(text, /Contoso|Subject CN|Issuer CN/);
 });
 
-// A label on a section is printed after its title.
-test("report: label of a section", () => {
+// Only the summary rates: section titles and rows are plain.
+test("report: details without ratings", () => {
   const text = reportText(view([["main_frame", "https://a.example/", { ...TLS13, keaGroupName: "x25519", signatureSchemeName: "RSA-PSS-SHA256" }]]), META);
-  assert.match(text, /\n {2}Key exchange \[! Not post-quantum\]\n {4}Group: x25519\n/);
+  assert.match(text, /\n {2}Key exchange\n {4}Group: x25519\n/);
+  assert.doesNotMatch(text, /\[[!\u2715\u2713]/);
 });
 
-// Labels of the record encryption are printed after their values.
-test("report: CBC label", () => {
+
+// CBC is named in the Confidentiality reason, not marked on its rows.
+test("report: CBC", () => {
   const text = reportText(view([["main_frame", "https://a.example/", { ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" }]]), META);
-  assert.match(text, /\n {4}Encryption: AES-128-CBC \+ HMAC-SHA1\n {4}AEAD: No \[! MAC-then-encrypt\]\n/);
+  assert.match(text, /\n {4}Encryption: AES-128-CBC \+ HMAC-SHA1\n {4}AEAD: No\n/);
   assert.match(text, /\n {4}The records also use CBC with MAC-then-encrypt, which RFC 9325 says SHOULD NOT be used\.\n/);
 });
+
 
 // The validity period and time left follow each certificate, as on hover.
 test("report: validity of the chain's certificates", () => {

@@ -21,10 +21,10 @@ const TLS12 = {
 const INSECURE = { state: "insecure" };
 
 // All rows of the page section, in order, across its sub-sections, as
-// [term, value]; labels after values are tested separately (tagOf).
+// [term, value].
 const rows = (v) => v.page.sections.flatMap((section) => section.rows.map(({ term, value }) => [term, value]));
-const tagOf = (v, term) => v.page.sections.flatMap((s) => s.rows).find((r) => r.term === term)?.tag ?? null;
-const withoutTags = (sections) => sections.map((s) => ({ ...s, rows: s.rows.map(({ term, value }) => [term, value]) }));
+const rowOf = (v, term) => v.page.sections.flatMap((s) => s.rows).find((r) => r.term === term);
+const termsAndValues = (sections) => sections.map((s) => ({ ...s, rows: s.rows.map(({ term, value }) => [term, value]) }));
 
 function tab(rows) {
   const s = newTabState();
@@ -69,11 +69,12 @@ test("page section for a hybrid post-quantum page", () => {
     ["Authentication", "warn", "Traditional: ECDSA P-256"],
   ]);
   assert.equal(v.page.summary[0].titleHint, assess.CONFIDENTIALITY_HINT);
-  // Green is shown only in the summary: no label on the key exchange.
-  assert.equal(tagOf(v, "Group"), null);
-  assert.equal(v.page.sections.find((x) => x.title === "Key exchange").tag, undefined);
-  assert.deepEqual(tagOf(v, "Signature scheme"), { level: "warn", text: "P-256", hint: v.page.summary[1].hint });
-  assert.deepEqual(withoutTags(v.page.sections), [
+  // Only the summary rates; a P-256 signature's reason starts the
+  // Algorithm row's hover text.
+  assert.ok(v.page.sections.every((x) => Object.keys(x).join() === "title,rows"));
+  const signatureAlgorithmRow = v.page.sections.find((x) => x.title === "Authentication").rows.find((r) => r.term === "Algorithm");
+  assert.ok(signatureAlgorithmRow.hint.startsWith(`${v.page.summary[1].hint}\n`));
+  assert.deepEqual(termsAndValues(v.page.sections), [
     { title: "Connection", rows: [
       ["Protocol", "TLS 1.3"],
       ["Cipher suite", "TLS_AES_128_GCM_SHA256"],
@@ -240,29 +241,25 @@ test("RSA key transport: key exchange row", () => {
     ["Group", "None: RSA key transport uses no group"],
     ["Forward secrecy", "No"],
   ]);
-  // The whole key exchange is the cause, so the label is on the section.
-  const kx = v.page.sections.find((x) => x.title === "Key exchange");
-  assert.deepEqual([kx.tag.level, kx.tag.text], ["bad", "No forward secrecy"]);
-  assert.equal(kx.rows[0].tag, undefined);
 });
 
-// Labels mark amber and red findings where they come from: a section for
-// the whole key exchange, a row for a single item.
-test("labels: section and row placement", () => {
+// The details describe; reasons that are not in a value come first in its
+// hover text.
+test("findings in the details: hover texts", () => {
   const view = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/").page;
-  const traditional = view(TRAD13);
-  assert.deepEqual(traditional.sections.find((x) => x.title === "Key exchange").tag,
-    { level: "warn", text: "Not post-quantum", hint: traditional.summary[0].hint });
   const legacy = view({ state: "secure", protocolVersion: "TLSv1", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", keaGroupName: "P256", signatureSchemeName: "RSA-PKCS1-SHA1MD5" });
-  assert.equal(legacy.sections.find((x) => x.title === "Key exchange").tag, undefined);
-  const legacyRows = legacy.sections.flatMap((x) => x.rows);
-  assert.deepEqual(legacyRows.find((r) => r.term === "Protocol").tag.text, "Deprecated");
-  assert.deepEqual(legacyRows.find((r) => r.term === "Signature scheme").tag.text, "MD5 and SHA-1");
-  const exception = view({ ...TRAD13, isUntrusted: true }).sections.flatMap((x) => x.rows);
-  assert.deepEqual(exception.find((r) => r.term === "Certificate").tag.text, "Not verified");
+  const signatureAlgorithmRow = legacy.sections.find((x) => x.title === "Authentication").rows.find((r) => r.term === "Algorithm");
+  assert.equal(signatureAlgorithmRow.hint,
+    "The MD5 and SHA-1 signature of TLS 1.0 and 1.1, protocols deprecated by RFC 8996 (2021).\n"
+    + "The RSA signature of TLS 1.0 and 1.1: PKCS #1 v1.5 over the MD5 and SHA-1 hashes, concatenated (RFC 4346).");
+  const exception = view({ ...TRAD13, isUntrusted: true });
+  assert.equal(rowOf({ page: exception }, "Certificate").hint,
+    "Firefox could not verify the certificate and an exception was added: the server is not verified.");
+  assert.equal(rowOf({ page: view(TRAD13) }, "Certificate").hint, undefined);
   // The chain is indented under Certificate.
-  assert.equal(exception.find((r) => r.term === "Chain").sub, true);
+  assert.equal(rowOf({ page: exception }, "Chain").sub, true);
 });
+
 
 const CERT_OK = ["Certificate", "Verified by Firefox"];
 const CHAIN_NOT_REPORTED = ["Chain", "not reported"];
@@ -270,7 +267,7 @@ const CHAIN_NOT_REPORTED = ["Chain", "not reported"];
 test("signature scheme: IANA name, Firefox name and type", () => {
   const auth = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/")
     .page.sections.find((x) => x.title === "Authentication").rows
-    .map(({ term, value, tag }) => (tag ? [term, value, tag] : [term, value]));
+    .map(({ term, value }) => [term, value]);
   assert.deepEqual(auth({ ...TRAD13, signatureSchemeName: "ML-DSA-65" }), [
     ["Signature scheme", "mldsa65"],
     ["Algorithm", "ML-DSA-65"],
@@ -278,10 +275,7 @@ test("signature scheme: IANA name, Firefox name and type", () => {
     CHAIN_NOT_REPORTED,
   ]);
   assert.deepEqual(auth({ ...TRAD13, signatureSchemeName: "RSA-PKCS1-SHA1MD5" }), [
-    ["Signature scheme", "RSA-PKCS1-SHA1MD5", {
-      level: "bad", text: "MD5 and SHA-1",
-      hint: "The MD5 and SHA-1 signature of TLS 1.0 and 1.1, protocols deprecated by RFC 8996 (2021).",
-    }],
+    ["Signature scheme", "RSA-PKCS1-SHA1MD5"],
     ["Algorithm", "RSA PKCS #1 v1.5, MD5 + SHA-1"],
     CERT_OK,
     CHAIN_NOT_REPORTED,
@@ -468,7 +462,8 @@ test("rows: hover texts and Firefox's names", () => {
   assert.equal(get({ ...TLS13, cipherSuite: "TLS_SM4_GCM_SM3" }, "Cipher suite").hint, undefined);
 
   assert.equal(get(PQT, "AEAD").hint, "Authenticated encryption: one algorithm gives confidentiality and integrity. TLS 1.3 allows only AEAD.");
-  assert.equal(get(rsa, "AEAD").hint, "CBC with HMAC, MAC-then-encrypt: led to attacks such as Lucky Thirteen. Not in TLS 1.3.");
+  assert.equal(get(rsa, "AEAD").hint, "CBC with HMAC, MAC-then-encrypt: led to attacks such as Lucky Thirteen. Not in TLS 1.3.\n"
+    + "RFC 9325 (BCP 195): CBC SHOULD NOT be used without encrypt-then-MAC (RFC 7366), which NSS, Firefox's TLS library, does not implement.");
   assert.match(get(PQT, "Forward secrecy").hint, /^Ephemeral key exchange: a later leak of the server's private key/);
   assert.equal(get(rsa, "Forward secrecy").hint, "Anyone who later gets the server's RSA private key can decrypt recorded traffic.");
   assert.equal(get(NO_GROUP, "Forward secrecy").hint, undefined);
@@ -476,7 +471,7 @@ test("rows: hover texts and Firefox's names", () => {
   // Every hover text is made of full sentences.
   for (const info of [PQT, TLS12, rsa]) {
     for (const r of rowsOf(info).filter((x) => x.hint)) {
-      for (const line of r.hint.split("\n")) assert.match(line, /^[A-Z].*\.$/, line);
+      for (const line of r.hint.split("\n")) assert.match(line, /^[A-Z0-9].*\.$/, line);
     }
   }
 });
@@ -557,7 +552,7 @@ test("hover texts: short sentences", () => {
   for (const info of infos) {
     const v = buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/");
     for (const item of v.page.summary) { add(item.titleHint); add(item.hint); }
-    for (const r of v.page.sections.flatMap((x) => x.rows)) { add(r.hint); add(r.tag?.hint); }
+    for (const r of v.page.sections.flatMap((x) => x.rows)) add(r.hint);
   }
   for (const g of GROUPS) add(keyExchangeComponents(classifyGroup(g.firefox), "TLSv1.3")?.hint);
   assert.ok(lines.length > 40);
@@ -567,11 +562,12 @@ test("hover texts: short sentences", () => {
   }
 });
 
-// The CBC label sits on the AEAD row.
-test("labels: record encryption", () => {
-  const page = (info) => buildView(tab([["main_frame", "https://a.example/", { ...TLS12, ...info }]]), "https://a.example/");
-  const cbc = page({ cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" });
-  assert.deepEqual([tagOf(cbc, "AEAD").level, tagOf(cbc, "AEAD").text], ["warn", "MAC-then-encrypt"]);
-  assert.equal(tagOf(cbc, "Encryption"), null);
-  assert.equal(tagOf(page({}), "AEAD"), null);
+// The RFC 9325 line is only for TLS 1.2, the one version with a choice.
+test("AEAD hover text: CBC in TLS 1.2 and earlier", () => {
+  const aead = (info) => rowOf(buildView(tab([["main_frame", "https://a.example/", { ...TLS12, ...info }]]), "https://a.example/"), "AEAD").hint;
+  assert.match(aead({ cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" }), /\nRFC 9325 \(BCP 195\)/);
+  assert.equal(aead({ protocolVersion: "TLSv1", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" }),
+    "CBC with HMAC, MAC-then-encrypt: led to attacks such as Lucky Thirteen. Not in TLS 1.3.");
+  assert.doesNotMatch(aead({}), /RFC 9325/);
 });
+

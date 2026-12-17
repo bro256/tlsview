@@ -1,9 +1,9 @@
 :root {
   /* Assessment levels (lib/assess.js): line colour, symbol colour, and
      label background, text and border. */
-  --good-line: #16a34a; --good-text: #166534;
-  --warn-tag-text: #92400e; --warn-sym: #d97706;
-  --bad-line: #dc2626; --bad-text: #991b1b;
+  --good-line: #16a34a;
+  --warn-sym: #d97706;
+  --bad-line: #dc2626;
   --info-line: #9ca3af;
   --bg: #ffffff;
   --bg-soft: #f4f5f7;
@@ -32,9 +32,9 @@
     --note-bg: #1e2433;
     --note-line: #60a5fa;
     --note-text: #bfdbfe;
-    --good-line: #22c55e; --good-text: #bbf7d0;
-    --warn-tag-text: #fde68a; --warn-sym: #f59e0b;
-    --bad-line: #ef4444; --bad-text: #fecaca;
+    --good-line: #22c55e;
+    --warn-sym: #f59e0b;
+    --bad-line: #ef4444;
     --info-line: #6b7280;
   }
 }
@@ -138,7 +138,7 @@ h2 .count { text-transform: none; letter-spacing: 0; font-weight: 400; font-vari
 .assess-row + .assess-row { border-top: 1px solid var(--line); }
 .assess-row .sym { font-weight: 700; text-align: center; }
 /* Hover texts: a help cursor shows where there is one. */
-.assess-row, .assess-row .what, dd.has-hint, .tag { cursor: help; }
+.assess-row, .assess-row .what, dd.has-hint { cursor: help; }
 .assess-row .what { font-weight: 600; }
 .assess-good { border-left-color: var(--good-line); }
 .assess-good .sym { color: var(--good-line); }
@@ -148,19 +148,6 @@ h2 .count { text-transform: none; letter-spacing: 0; font-weight: 400; font-vari
 .assess-bad .sym { color: var(--bad-line); }
 
 /* Short labels after values, e.g. "! 256-bit ECC". */
-/* A label naming a finding: its symbol and word in the finding's colour. */
-.tag {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.tag-good { color: var(--good-text); }
-.tag-warn { color: var(--warn-tag-text); }
-.tag-bad { color: var(--bad-text); }
-.tag-info { color: var(--muted); }
-/* In a section title, a label keeps the details' letter case and spacing. */
-h3 .tag { margin-left: 4px; line-height: 1; text-transform: none; letter-spacing: normal; }
 /* Rows of the certificate chain, under Certificate. */
 dt.sub { padding-left: 14px; }
 

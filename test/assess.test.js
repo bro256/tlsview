@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { newTabState, recordResponse } from "../lib/tabstate.js";
 import { summarize } from "../lib/ladder.js";
 import {
-  confidentialityOf, authenticationOf, keyExchangeTag, signatureTag, chainKeyRows, CONFIDENTIALITY_HINT, AUTHENTICATION_HINT, protocolTag, certificateTag,
-  aeadTag, validityText,
+  confidentialityOf, authenticationOf, signatureFinding, certificateFinding, chainKeyRows, CONFIDENTIALITY_HINT, AUTHENTICATION_HINT,
+  validityText,
 } from "../lib/assess.js";
 
 const TLS13 = { state: "secure", protocolVersion: "TLSv1.3", cipherSuite: "TLS_AES_128_GCM_SHA256" };
@@ -87,35 +87,25 @@ test("authentication: certificate errors, RSA key transport, no TLS", () => {
   assert.deepEqual(auth({ state: "insecure" }, "https://a.example/"), ["info", "Not determined"]);
 });
 
-test("labels in the details", () => {
+// The reasons the details give first on hover: a handshake signature that
+// is a risk today, and an overridden certificate error.
+test("findings in the details", () => {
   const m = (info) => main({ ...TLS13, ...info });
   const rsaTransport = main({ ...TLS12, cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256" });
-  // Only amber and red findings get a label; green and grey stay in the summary.
-  assert.equal(keyExchangeTag(m({ keaGroupName: "mlkem768x25519" })), null);
-  assert.equal(keyExchangeTag(m({ keaGroupName: "mlkem1024" })), null);
-  assert.deepEqual(keyExchangeTag(m({ keaGroupName: "x25519" })),
-    { level: "warn", text: "Not post-quantum", hint: confidentialityOf(m({ keaGroupName: "x25519" })).hint });
-  assert.equal(keyExchangeTag(main({ ...TLS12, keaGroupName: "P256" })).text, "Not post-quantum");
-  assert.deepEqual(keyExchangeTag(rsaTransport), { level: "bad", text: "No forward secrecy", hint: confidentialityOf(rsaTransport).hint });
-  assert.equal(keyExchangeTag(m({ keaGroupName: null })), null);
-  // In TLS 1.0 and 1.1 the protocol, not the key exchange, is the cause.
-  const legacy = main({ state: "secure", protocolVersion: "TLSv1", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", keaGroupName: "P256" });
-  assert.equal(keyExchangeTag(legacy), null);
-  assert.deepEqual(protocolTag(legacy), { level: "bad", text: "Deprecated", hint: confidentialityOf(legacy).hint });
-  assert.equal(protocolTag(m({ keaGroupName: "x25519" })), null);
-  assert.equal(protocolTag(rsaTransport), null);
-
-  assert.deepEqual(signatureTag(m({ signatureSchemeName: "ECDSA-P256-SHA256" })),
-    { level: "warn", text: "P-256", hint: authenticationOf(m({ signatureSchemeName: "ECDSA-P256-SHA256" })).hint });
-  assert.equal(signatureTag(m({ signatureSchemeName: "ECDSA-SHA1" })).level, "bad");
-  assert.equal(signatureTag(m({ signatureSchemeName: "ECDSA-P384-SHA384" })), null);
-  assert.equal(signatureTag(m({ signatureSchemeName: "ML-DSA-65" })), null);
-  assert.equal(signatureTag(rsaTransport), null);
+  assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-P256-SHA256" })), "256-bit curves are not in NSA's CNSA suites; CNSA 1.0 requires P-384.");
+  assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-SHA1" })), "SHA-1 handshake signatures are deprecated by RFC 9155 (2021).");
+  assert.equal(signatureFinding(m({ signatureSchemeName: "RSA-PKCS1-SHA1MD5" })),
+    "The MD5 and SHA-1 signature of TLS 1.0 and 1.1, protocols deprecated by RFC 8996 (2021).");
+  assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-P384-SHA384" })), null);
+  assert.equal(signatureFinding(m({ signatureSchemeName: "ML-DSA-65" })), null);
+  assert.equal(signatureFinding(m({ signatureSchemeName: null })), null);
+  assert.equal(signatureFinding(rsaTransport), null);
 
   const exception = m({ keaGroupName: "x25519", signatureSchemeName: "ECDSA-P384-SHA384", isUntrusted: true });
-  assert.deepEqual(certificateTag(exception), { level: "bad", text: "Not verified", hint: authenticationOf(exception).hint });
-  assert.equal(certificateTag(m({ keaGroupName: "x25519" })), null);
+  assert.equal(certificateFinding(exception), authenticationOf(exception).hint);
+  assert.equal(certificateFinding(m({ keaGroupName: "x25519" })), null);
 });
+
 
 
 test("every hover text is one or two full sentences", () => {
@@ -201,15 +191,16 @@ test("chain key rows", () => {
     ["Intermediate", "EC P-256", "signed with Ed25519"],
     ["Server", "EC P-384", "signed with Ed25519"],
   ]);
-  const tagged = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"]));
-  assert.deepEqual([tagged[1].tag.level, tagged[1].tag.text], ["warn", "P-256 CA key"]);
-  assert.equal(tagged[2].tag, undefined);
+  const rows = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"]));
   // The root's signature is not checked; the others are.
   // Each hover text names the certificate (all fixtures: subject "CN=x"),
-  // then says whether Firefox checked its signature.
-  assert.equal(tagged[0].hint, "Subject CN: x\nIssuer CN: none\nA root is trusted as stored: Firefox does not check the signature on it (RFC 5280, section 6.1).");
-  assert.equal(tagged[1].hint, "Subject CN: x\nIssuer CN: none\nSigned by the certificate above it; Firefox verified this signature.");
-  assert.equal(tagged[2].hint, tagged[1].hint);
+  // then says whether Firefox checked its signature. A P-256 CA key's
+  // reason comes first.
+  const CA_P256 = "P-256 is not in NSA's CNSA suites (CNSA 1.0 requires P-384), and root programs have begun deprecating it for CA keys.";
+  assert.equal(rows[0].hint, "Subject CN: x\nIssuer CN: none\nA root is trusted as stored: Firefox does not check the signature on it (RFC 5280, section 6.1).");
+  assert.equal(rows[1].hint, `${CA_P256}\nSubject CN: x\nIssuer CN: none\nSigned by the certificate above it; Firefox verified this signature.`);
+  assert.equal(rows[2].hint, "Subject CN: x\nIssuer CN: none\nSigned by the certificate above it; Firefox verified this signature.");
+  assert.ok(rows.every((r) => !("tag" in r)));
   const selfIssued = chainKeyRows({ chainKeys: [
     { role: "server", key: { type: "ec", curve: "P-384" }, signature: "ecdsa-with-SHA256", subjectName: null, issuerName: "R11", selfIssued: false, builtInRoot: false },
     { role: "root", key: { type: "rsa", bits: 4096 }, signature: "sha256WithRSAEncryption", subjectName: "ISRG Root X1", issuerName: "ISRG Root X1", selfIssued: true, builtInRoot: true },
@@ -220,11 +211,10 @@ test("chain key rows", () => {
   ]);
   const local = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "ec-p256"], false));
   assert.equal(local[0].value, "EC P-256, added to this computer");
-  assert.deepEqual([local[0].tag.level, local[1].tag.level], ["warn", "warn"]);
-  assert.equal(local[1].tag.hint, tagged[1].tag.hint);
+  assert.ok(local[0].hint.startsWith(`${CA_P256}\n`) && local[1].hint.startsWith(`${CA_P256}\n`));
 
-  // A server key on P-256 is covered by its signature, not labelled here.
-  assert.equal(chainKeyRows(chained("ECDSA-P256-SHA256", ["ec-p256", "rsa-4096"])).at(-1).tag, undefined);
+  // A server key on P-256 is covered by its signature, in the Algorithm row.
+  assert.ok(!chainKeyRows(chained("ECDSA-P256-SHA256", ["ec-p256", "rsa-4096"])).at(-1).hint.includes("CNSA"));
 
   // Signature algorithms that are unknown or could not be read.
   const odd = chainKeyRows({ chainKeys: [
@@ -245,7 +235,6 @@ test("chain hover texts are one or two full sentences", () => {
     authenticationOf(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).hint,
     authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "ml-dsa-87"])).hint,
     authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "rsa-4096"])).hint,
-    chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"], false))[1].tag.hint,
     ...chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).map((r) => r.hint),
   ];
   for (const hint of hints) {
@@ -269,48 +258,39 @@ test("ECDSA curve: from the scheme in TLS 1.3, from the server key in TLS 1.2", 
     ["warn", "Traditional: ECDSA P-256"]);
   assert.deepEqual(a(tls12("ECDSA-P256-SHA256")), ["info", "Traditional: ECDSA"]);
   assert.match(authenticationOf(tls12("ECDSA-P256-SHA256")).hint, /names only the hash, and Firefox did not report the server's key: curve unknown/);
-  assert.equal(signatureTag(tls12("ECDSA-P256-SHA256")), null);
+  assert.equal(signatureFinding(tls12("ECDSA-P256-SHA256")), null);
   // A P-384 key signing with SHA-256: Firefox reports ECDSA-P256-SHA256.
   assert.deepEqual(a(tls12("ECDSA-P256-SHA256", ["ec-p384", "rsa-4096"])), ["info", "Traditional: ECDSA P-384"]);
-  assert.equal(signatureTag(tls12("ECDSA-P256-SHA256", ["ec-p384", "rsa-4096"])), null);
+  assert.equal(signatureFinding(tls12("ECDSA-P256-SHA256", ["ec-p384", "rsa-4096"])), null);
   // A P-256 key signing with SHA-384.
   assert.deepEqual(a(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])), ["warn", "Traditional: ECDSA P-256"]);
-  assert.equal(signatureTag(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])).text, "P-256");
+  assert.match(signatureFinding(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])), /^256-bit curves/);
 });
 
 // Record encryption is rated only in TLS 1.2. CBC is MAC-then-encrypt in
-// Firefox (NSS has no encrypt-then-MAC): amber, named in the summary's hover
-// text.
+// Firefox (NSS has no encrypt-then-MAC): named in the summary's hover text.
 const KEX = "Traffic recorded today could be decrypted by a future cryptographically relevant quantum computer (harvest now, decrypt later).";
 const RSA_KT = "Anyone who gets the server's RSA private key can decrypt recorded traffic, no quantum computer needed. Removed in TLS 1.3.";
 const CBC_ALSO = "The records also use CBC with MAC-then-encrypt, which RFC 9325 says SHOULD NOT be used.";
-const CBC = "RFC 9325 (BCP 195): CBC SHOULD NOT be used without encrypt-then-MAC (RFC 7366), which NSS, Firefox's TLS library, does not implement.";
 
 test("record encryption: CBC in TLS 1.2", () => {
   const cbc = main({ ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", keaGroupName: "x25519" });
   assert.deepEqual(confidentialityOf(cbc), { level: "warn", value: "Not post-quantum: x25519", hint: `${KEX}\n${CBC_ALSO}` });
-  assert.deepEqual(aeadTag(cbc), { level: "warn", text: "MAC-then-encrypt", hint: CBC });
-  // The key exchange label keeps its own reason.
-  assert.equal(keyExchangeTag(cbc).hint, KEX);
 
   const rsa = main({ ...TLS12, cipherSuite: "TLS_RSA_WITH_AES_256_CBC_SHA" });
   assert.deepEqual(confidentialityOf(rsa), { level: "bad", value: "No forward secrecy: RSA key transport", hint: `${RSA_KT}\n${CBC_ALSO}` });
-  assert.equal(aeadTag(rsa).text, "MAC-then-encrypt");
-  assert.equal(keyExchangeTag(rsa).hint, RSA_KT);
 
   // 3DES, offered by Firefox only with RSA key transport: red already, and
   // CBC like any other.
   const des = main({ ...TLS12, cipherSuite: "TLS_RSA_WITH_3DES_EDE_CBC_SHA" });
   assert.deepEqual(confidentialityOf(des), { level: "bad", value: "No forward secrecy: RSA key transport", hint: `${RSA_KT}\n${CBC_ALSO}` });
-  assert.equal(aeadTag(des).text, "MAC-then-encrypt");
 
   for (const cipherSuite of ["TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256", "TLS_RSA_WITH_AES_128_GCM_SHA256"]) {
     const gcm = main({ ...TLS12, cipherSuite, keaGroupName: "x25519" });
-    assert.equal(aeadTag(gcm), null, cipherSuite);
     assert.equal(confidentialityOf(gcm).hint.includes("CBC"), false, cipherSuite);
   }
   // An unknown suite is not rated.
-  assert.equal(aeadTag(main({ ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_ARIA_128_CBC_SHA256", keaGroupName: "x25519" })), null);
+  assert.equal(confidentialityOf(main({ ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_ARIA_128_CBC_SHA256", keaGroupName: "x25519" })).hint, KEX);
 });
 
 test("record encryption: not rated outside TLS 1.2", () => {
@@ -318,9 +298,7 @@ test("record encryption: not rated outside TLS 1.2", () => {
   for (const cipherSuite of ["TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", "TLS_RSA_WITH_3DES_EDE_CBC_SHA"]) {
     const legacy = main({ state: "secure", protocolVersion: "TLSv1", cipherSuite, keaGroupName: "P256" });
     assert.equal(confidentialityOf(legacy).hint, "TLS 1.0 and 1.1 are deprecated by RFC 8996 (2021).", cipherSuite);
-    assert.equal(aeadTag(legacy), null, cipherSuite);
   }
-  assert.equal(aeadTag(main({ ...TLS13, keaGroupName: "x25519" })), null);
   assert.equal(CONFIDENTIALITY_HINT, "Can the traffic be decrypted, now or later? Rated by the TLS version, the key exchange and the record encryption.");
 });
 
