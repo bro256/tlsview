@@ -21,7 +21,7 @@ function view(rows) {
   for (const [type, url, info, fromCache = false] of rows) {
     recordResponse(s, { type, url, fromCache, responseHeaders: [] }, info);
   }
-  return buildView(s, "https://a.example/");
+  return buildView(s, "https://a.example/", META.time.getTime());
 }
 
 test("report of a page with a lower-level response", () => {
@@ -130,4 +130,18 @@ test("report: CBC label", () => {
   const text = reportText(view([["main_frame", "https://a.example/", { ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" }]]), META);
   assert.match(text, /\n {4}Encryption: AES-128-CBC \+ HMAC-SHA1\n {4}AEAD: No \[! MAC-then-encrypt\]\n/);
   assert.match(text, /\n {4}The records also use CBC with MAC-then-encrypt, which RFC 9325 says SHOULD NOT be used\.\n/);
+});
+
+// The validity period and time left follow each certificate, as on hover.
+test("report: validity of the chain's certificates", () => {
+  const certs = JSON.parse(readFileSync(new URL("./fixtures/certs.json", import.meta.url), "utf8"));
+  const der = (name) => [...Buffer.from(certs[name], "base64")];
+  const validity = { start: Date.UTC(2026, 10, 2, 10, 15, 43), end: Date.UTC(2027, 0, 31, 10, 15, 42) };
+  const certificates = [
+    { subject: "CN=a.example", issuer: "CN=CA", rawDER: der("ec-p384"), isBuiltInRoot: false, validity },
+    { subject: "CN=Root", issuer: "CN=Root", rawDER: der("rsa-4096"), isBuiltInRoot: true, validity: { start: 0, end: 0 } },
+  ];
+  const text = reportText(view([["main_frame", "https://a.example/", { ...PQT, certificates }]]), META);
+  // META.time is 2026-11-16T09:30:15Z: 76 whole days before notAfter.
+  assert.match(text, /\n {6}Root: RSA 4096, built into Firefox; signed with Ed25519\n {6}Server: EC P-384; signed with Ed25519; valid 2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC \(expires in 76 days\)\n/);
 });

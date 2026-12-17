@@ -5,7 +5,7 @@ import { newTabState, recordResponse } from "../lib/tabstate.js";
 import { summarize } from "../lib/ladder.js";
 import {
   confidentialityOf, authenticationOf, keyExchangeTag, signatureTag, chainKeyRows, CONFIDENTIALITY_HINT, AUTHENTICATION_HINT, protocolTag, certificateTag,
-  aeadTag,
+  aeadTag, validityText,
 } from "../lib/assess.js";
 
 const TLS13 = { state: "secure", protocolVersion: "TLSv1.3", cipherSuite: "TLS_AES_128_GCM_SHA256" };
@@ -322,4 +322,30 @@ test("record encryption: not rated outside TLS 1.2", () => {
   }
   assert.equal(aeadTag(main({ ...TLS13, keaGroupName: "x25519" })), null);
   assert.equal(CONFIDENTIALITY_HINT, "Can the traffic be decrypted, now or later? Rated by the TLS version, the key exchange and the record encryption.");
+});
+
+// Each chain row's hover text gives the validity period in UTC and the time
+// left, in whole days, at the time the view is built.
+test("validity period on hover and in the report row", () => {
+  const start = Date.UTC(2026, 10, 2, 10, 15, 43), end = Date.UTC(2027, 0, 31, 10, 15, 42);
+  const at = (iso) => validityText({ start, end }, Date.parse(iso));
+  assert.equal(at("2026-12-17T12:00:00Z"), "2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)");
+  assert.equal(at("2027-01-30T10:15:42Z"), "2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 1 day)");
+  assert.equal(at("2027-01-31T00:00:00Z"), "2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in less than a day)");
+  assert.equal(at("2027-01-31T10:15:43Z"), "2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expired less than a day ago)");
+  assert.equal(at("2027-02-03T12:00:00Z"), "2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expired 3 days ago)");
+
+  const record = main({ ...TLS13, keaGroupName: "x25519", signatureSchemeName: "ECDSA-P384-SHA384" });
+  record.chainKeys = [
+    { role: "server", key: { type: "ec", curve: "P-384" }, signature: "ecdsa-with-SHA384", subjectName: "a.example", issuerName: "CA", selfIssued: false, builtInRoot: false, validity: { start, end } },
+    { role: "root", key: { type: "rsa", bits: 4096 }, signature: "sha384WithRSAEncryption", subjectName: "Root", issuerName: "Root", selfIssued: true, builtInRoot: true, validity: null },
+  ];
+  const [root, server] = chainKeyRows(record, Date.parse("2026-12-17T12:00:00Z"));
+  assert.equal(server.hint, "Subject CN: a.example\nIssuer CN: CA\n"
+    + "Valid: 2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)\n"
+    + "Signed by the certificate above it; Firefox verified this signature.");
+  assert.equal(server.validity, "2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)");
+  // Without a reported validity, no line.
+  assert.equal(root.validity, undefined);
+  assert.ok(!root.hint.includes("Valid:"));
 });

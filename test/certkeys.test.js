@@ -64,14 +64,24 @@ const cert = (name, isBuiltInRoot = false) => ({ subject: "CN=x", rawDER: der(na
 test("chain roles, from server to root", () => {
   const chain = chainKeysOf({ certificates: [cert("ec-p384"), cert("ec-p256"), cert("rsa-4096", true)] });
   assert.deepEqual(chain, [
-    { role: "server", key: { type: "ec", curve: "P-384" }, signature: "Ed25519", subjectName: "x", issuerName: null, selfIssued: false, builtInRoot: false },
-    { role: "intermediate", key: { type: "ec", curve: "P-256" }, signature: "Ed25519", subjectName: "x", issuerName: null, selfIssued: false, builtInRoot: false },
-    { role: "root", key: { type: "rsa", bits: 4096 }, signature: "Ed25519", subjectName: "x", issuerName: null, selfIssued: false, builtInRoot: true },
+    { role: "server", key: { type: "ec", curve: "P-384" }, signature: "Ed25519", subjectName: "x", issuerName: null, selfIssued: false, builtInRoot: false, validity: null },
+    { role: "intermediate", key: { type: "ec", curve: "P-256" }, signature: "Ed25519", subjectName: "x", issuerName: null, selfIssued: false, builtInRoot: false, validity: null },
+    { role: "root", key: { type: "rsa", bits: 4096 }, signature: "Ed25519", subjectName: "x", issuerName: null, selfIssued: false, builtInRoot: true, validity: null },
   ]);
   assert.deepEqual(chainKeysOf({ certificates: [cert("ec-p256"), cert("ec-p384")] }).map((c) => c.role),
     ["server", "root"]);
   // Only the keys and signature algorithms are kept, never the certificates.
   assert.ok(!JSON.stringify(chain).includes("rawDER"));
+});
+
+// Firefox reports notBefore and notAfter in milliseconds, 0 when missing.
+test("validity period of each certificate", () => {
+  const validity = { start: Date.UTC(2026, 10, 2, 10, 15, 43), end: Date.UTC(2027, 0, 31, 10, 15, 42) };
+  const [server] = chainKeysOf({ certificates: [{ ...cert("ec-p256"), validity }, cert("rsa-4096", true)] });
+  assert.deepEqual(server.validity, validity);
+  for (const bad of [{ start: 0, end: 0 }, { start: 1 }, {}, null]) {
+    assert.equal(chainKeysOf({ certificates: [{ ...cert("ec-p256"), validity: bad }, cert("rsa-4096", true)] })[0].validity, null);
+  }
 });
 
 test("no verified chain: no chain keys", () => {
