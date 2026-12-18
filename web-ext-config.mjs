@@ -7,6 +7,7 @@ export default {
     "web-ext-config.mjs",
     "test",
     "TESTING.md",
+    "DETAILS.md",
     "RELEASING.md",
     "docs",
   ],
