@@ -40,7 +40,7 @@ test("report of a page with a lower-level response", () => {
     "  Confidentiality: \u2713 Post-quantum: ML-KEM hybrid",
     "    Traditional + ML-KEM (FIPS 203). Secure as long as either part is unbroken (RFC 9954).",
     "  Authentication: ! Traditional: ECDSA P-256",
-    "    256-bit curves are not in NSA's CNSA suites; CNSA 1.0 requires P-384.",
+    "    NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.",
     "  Connection",
     "    Protocol: TLS 1.3",
     "    Cipher suite: TLS_AES_128_GCM_SHA256",
@@ -91,7 +91,7 @@ test("report without a Firefox version, with certificate overrides", () => {
     { ...META, firefox: null },
   );
   assert.match(text, /^Checked with: TLSView 1\.2\.3$/m);
-  assert.match(text, /^ {4}Certificate: Error overridden: not trusted\./m);
+  assert.match(text, /^ {4}Certificate: Error overridden: not trusted$/m);
   assert.match(text, /^ {4}1 with an overridden certificate error$/m);
 });
 

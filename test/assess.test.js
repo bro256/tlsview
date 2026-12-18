@@ -37,7 +37,10 @@ test("confidentiality: any traditional key exchange is a risk today", () => {
   assert.deepEqual(conf({ ...TLS13, keaGroupName: "P384" }), ["warn", "Not post-quantum: secp384r1"]);
   assert.deepEqual(conf({ ...TLS12, keaGroupName: "P256" }), ["warn", "Not post-quantum: secp256r1"]);
   // TLS 1.2 has no post-quantum key exchange, reported group or not.
-  assert.deepEqual(conf({ ...TLS12, keaGroupName: null }), ["warn", "Not post-quantum: TLS 1.2"]);
+  // On a resumed connection the cipher suite still names the key exchange.
+  assert.deepEqual(conf({ ...TLS12, keaGroupName: null }), ["warn", "Not post-quantum: ECDHE, group not reported"]);
+  assert.deepEqual(conf({ ...TLS12, keaGroupName: null, cipherSuite: "TLS_DHE_RSA_WITH_AES_128_GCM_SHA256" }), ["warn", "Not post-quantum: DHE, group not reported"]);
+  assert.deepEqual(conf({ ...TLS12, keaGroupName: null, cipherSuite: null }), ["warn", "Not post-quantum: TLS 1.2, group not reported"]);
 });
 
 test("confidentiality: broken or deprecated is bad", () => {
@@ -66,7 +69,7 @@ test("authentication by handshake signature", () => {
   assert.deepEqual(sig("ECDSA-P384-SHA384"), ["info", "Traditional: ECDSA P-384"]);
   assert.deepEqual(sig("ECDSA-P521-SHA512"), ["info", "Traditional: ECDSA P-521"]);
   assert.deepEqual(sig("RSA-PSS-SHA256"), ["info", "Traditional: RSA-PSS"]);
-  assert.deepEqual(sig("RSA-PKCS1-SHA384"), ["info", "Traditional: RSA PKCS#1"]);
+  assert.deepEqual(sig("RSA-PKCS1-SHA384"), ["info", "Traditional: RSA PKCS #1"]);
   assert.deepEqual(sig("ECDSA-SHA1"), ["bad", "Deprecated signature: SHA-1"]);
   assert.deepEqual(sig("RSA-PKCS1-SHA1"), ["bad", "Deprecated signature: SHA-1"]);
   assert.deepEqual(sig("RSA-PKCS1-SHA1MD5"), ["bad", "Deprecated signature: MD5 and SHA-1"]);
@@ -92,7 +95,7 @@ test("authentication: certificate errors, RSA key transport, no TLS", () => {
 test("findings in the details", () => {
   const m = (info) => main({ ...TLS13, ...info });
   const rsaTransport = main({ ...TLS12, cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256" });
-  assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-P256-SHA256" })), "256-bit curves are not in NSA's CNSA suites; CNSA 1.0 requires P-384.");
+  assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-P256-SHA256" })), "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.");
   assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-SHA1" })), "SHA-1 handshake signatures are deprecated by RFC 9155 (2021).");
   assert.equal(signatureFinding(m({ signatureSchemeName: "RSA-PKCS1-SHA1MD5" })),
     "The MD5 and SHA-1 signature of TLS 1.0 and 1.1, protocols deprecated by RFC 8996 (2021).");
@@ -150,7 +153,7 @@ test("authentication with the chain's keys: P-256 CA keys", () => {
   // A P-256 signature too: its reason first, then the chain's.
   const allP256 = authenticationOf(chained("ECDSA-P256-SHA256", ["ec-p256", "ec-p256", "ec-p256"]));
   assert.deepEqual([allP256.level, allP256.value], ["warn", "Traditional: ECDSA P-256"]);
-  assert.equal(allP256.hint, "256-bit curves are not in NSA's CNSA suites; CNSA 1.0 requires P-384.\n"
+  assert.equal(allP256.hint, "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.\n"
     + "The chain also has a P-256 CA key (Intermediate, Root).");
 
   // A root added to this computer, such as an enterprise PKI: the same risk.
@@ -193,19 +196,19 @@ test("chain key rows", () => {
   ]);
   const rows = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"]));
   // The root's signature is not checked; the others are.
-  // Each hover text names the certificate (all fixtures: subject "CN=x"),
-  // then says whether Firefox checked its signature. A P-256 CA key's
-  // reason comes first.
-  const CA_P256 = "P-256 is not in NSA's CNSA suites (CNSA 1.0 requires P-384), and root programs have begun deprecating it for CA keys.";
-  assert.equal(rows[0].hint, "Subject CN: x\nIssuer CN: none\nA root is trusted as stored: Firefox does not check the signature on it (RFC 5280, section 6.1).");
-  assert.equal(rows[1].hint, `${CA_P256}\nSubject CN: x\nIssuer CN: none\nSigned by the certificate above it; Firefox verified this signature.`);
-  assert.equal(rows[2].hint, "Subject CN: x\nIssuer CN: none\nSigned by the certificate above it; Firefox verified this signature.");
+  // Each hover text follows the row: the key's strength (a P-256 CA key's
+  // reason first), whether Firefox checked the signature, then the
+  // certificate's names (all fixtures: subject "CN=x").
+  const CA_P256 = "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521, and some root programs have begun deprecating P-256 CA keys.";
+  assert.equal(rows[0].hint, "RSA 4096: estimated 152-bit classical security (NIST SP 800-56B); not quantum-safe.\nA root is trusted as stored: Firefox does not check the signature on it (RFC 5280, section 6.1).\nSubject CN: x\nIssuer CN: none");
+  assert.equal(rows[1].hint, `${CA_P256}\nP-256: 128-bit classical security (NIST SP 800-57); not quantum-safe.\nSigned by the certificate above it; Firefox verified this signature.\nSubject CN: x\nIssuer CN: none`);
+  assert.equal(rows[2].hint, "P-384: 192-bit classical security (NIST SP 800-57); not quantum-safe.\nSigned by the certificate above it; Firefox verified this signature.\nSubject CN: x\nIssuer CN: none");
   assert.ok(rows.every((r) => !("tag" in r)));
   const selfIssued = chainKeyRows({ chainKeys: [
     { role: "server", key: { type: "ec", curve: "P-384" }, signature: "ecdsa-with-SHA256", subjectName: null, issuerName: "R11", selfIssued: false, builtInRoot: false },
     { role: "root", key: { type: "rsa", bits: 4096 }, signature: "sha256WithRSAEncryption", subjectName: "ISRG Root X1", issuerName: "ISRG Root X1", selfIssued: true, builtInRoot: true },
   ] });
-  assert.deepEqual(selfIssued.map((r) => r.hint.split("\n").slice(0, 2)), [
+  assert.deepEqual(selfIssued.map((r) => r.hint.split("\n").filter((l) => /^(Subject|Issuer) CN: /.test(l))), [
     ["Subject CN: ISRG Root X1", "Issuer CN: ISRG Root X1 (self-issued)"],
     ["Subject CN: none", "Issuer CN: R11"],
   ]);
@@ -238,8 +241,8 @@ test("chain hover texts are one or two full sentences", () => {
     ...chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).map((r) => r.hint),
   ];
   for (const hint of hints) {
-    // The certificate's names are labels, not sentences.
-    const sentences = hint.split("\n").filter((line) => !/^(Subject|Issuer) CN: /.test(line)).join(" ");
+    // The certificate's names and its key's strength are labels, not sentences.
+    const sentences = hint.split("\n").filter((line) => !/^(Subject CN|Issuer CN|RSA \d+|P-\d+|ML-DSA-\d+): /.test(line)).join(" ");
     assert.match(sentences, /^[A-Z0-9].*\.$/, hint);
     assert.ok(sentences.split(/[.;]\s(?=[A-Z])/).length <= 3, hint);
   }
@@ -264,7 +267,7 @@ test("ECDSA curve: from the scheme in TLS 1.3, from the server key in TLS 1.2", 
   assert.equal(signatureFinding(tls12("ECDSA-P256-SHA256", ["ec-p384", "rsa-4096"])), null);
   // A P-256 key signing with SHA-384.
   assert.deepEqual(a(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])), ["warn", "Traditional: ECDSA P-256"]);
-  assert.match(signatureFinding(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])), /^256-bit curves/);
+  assert.match(signatureFinding(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])), /^NSA's post-quantum advisory/);
 });
 
 // Record encryption is rated only in TLS 1.2. CBC is MAC-then-encrypt in
@@ -319,11 +322,22 @@ test("validity period on hover and in the report row", () => {
     { role: "root", key: { type: "rsa", bits: 4096 }, signature: "sha384WithRSAEncryption", subjectName: "Root", issuerName: "Root", selfIssued: true, builtInRoot: true, validity: null },
   ];
   const [root, server] = chainKeyRows(record, Date.parse("2026-12-17T12:00:00Z"));
-  assert.equal(server.hint, "Subject CN: a.example\nIssuer CN: CA\n"
-    + "Valid: 2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)\n"
-    + "Signed by the certificate above it; Firefox verified this signature.");
+  assert.equal(server.hint, "P-384: 192-bit classical security (NIST SP 800-57); not quantum-safe.\n"
+    + "Signed by the certificate above it; Firefox verified this signature.\n"
+    + "Subject CN: a.example\nIssuer CN: CA\n"
+    + "Valid: 2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)");
   assert.equal(server.validity, "2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)");
   // Without a reported validity, no line.
   assert.equal(root.validity, undefined);
   assert.ok(!root.hint.includes("Valid:"));
+});
+
+// A strength line for each certificate key: RSA from NIST's estimates, EC
+// curves and ML-DSA from their standards.
+test("certificate key strength lines", async () => {
+  const { keyStrengthLine } = await import("../lib/components.js");
+  assert.equal(keyStrengthLine({ type: "rsa", bits: 3072 }), "RSA 3072: estimated 128-bit classical security (NIST SP 800-56B); not quantum-safe.");
+  assert.equal(keyStrengthLine({ type: "ec", curve: "P-521" }), "P-521: 256-bit classical security (NIST SP 800-57); not quantum-safe.");
+  assert.equal(keyStrengthLine({ type: "ML-DSA-87" }), "ML-DSA-87: NIST security category 5 (FIPS 204).");
+  for (const key of [{ type: "rsa", bits: 1024 }, { type: "ec", curve: null }, { type: "Ed25519" }, null]) assert.equal(keyStrengthLine(key), null);
 });

@@ -132,7 +132,7 @@ test("an HTTP page never warns", () => {
 test("setup titles", () => {
   const title = (info) => setupTitle(summarize(tab([["main_frame", "https://a.example/", info]])).setups[0]);
   assert.equal(title(HYBRID), "TLS 1.3 · X25519MLKEM768 · hybrid post-quantum");
-  assert.equal(title(KYBER), "Not determined · TLSv1.3 · X25519Kyber768Draft00 (obsolete)");
+  assert.equal(title(KYBER), "Not determined · TLS 1.3 · X25519Kyber768Draft00 (obsolete)");
   assert.equal(title({ ...TLS12, keaGroupName: null, cipherSuite: "TLS_RSA_WITH_AES_256_CBC_SHA" }),
     "TLS 1.2 · RSA key transport");
   assert.equal(title(PURE), "TLS 1.3 · MLKEM1024 · pure post-quantum");
@@ -140,8 +140,8 @@ test("setup titles", () => {
   assert.equal(title(TLS12), "TLS 1.2 · secp256r1");
   assert.equal(title({ state: "secure", protocolVersion: "TLSv1.1" }), "TLS 1.1");
   assert.equal(title(INSECURE), "No HTTPS");
-  assert.equal(title(NO_GROUP), "Not determined · TLSv1.3 · key exchange not reported");
-  assert.equal(title({ ...TLS13, keaGroupName: "unknown group" }), "Not determined · TLSv1.3 · unknown group");
+  assert.equal(title(NO_GROUP), "Not determined · TLS 1.3 · key exchange not reported");
+  assert.equal(title({ ...TLS13, keaGroupName: "unknown group" }), "Not determined · TLS 1.3 · unknown group");
 });
 
 test("an https response reported without TLS is not determined, not plain HTTP", () => {

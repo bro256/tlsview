@@ -251,7 +251,7 @@ test("findings in the details: hover texts", () => {
   const signatureAlgorithmRow = legacy.sections.find((x) => x.title === "Authentication").rows.find((r) => r.term === "Algorithm");
   assert.equal(signatureAlgorithmRow.hint,
     "The MD5 and SHA-1 signature of TLS 1.0 and 1.1, protocols deprecated by RFC 8996 (2021).\n"
-    + "The RSA signature of TLS 1.0 and 1.1: PKCS #1 v1.5 over the MD5 and SHA-1 hashes, concatenated (RFC 4346).");
+    + "The RSA signature of TLS 1.0 and 1.1: PKCS #1 v1.5 over the concatenated MD5 and SHA-1 hashes, without a DigestInfo (RFC 4346).");
   const exception = view({ ...TRAD13, isUntrusted: true });
   assert.equal(rowOf({ page: exception }, "Certificate").hint,
     "Firefox could not verify the certificate and an exception was added: the server is not verified.");
@@ -313,7 +313,7 @@ test("an overridden certificate error is shown and warned about", () => {
     tab([["main_frame", "https://a.example/", { ...PQT, [flag]: true }]]), "https://a.example/");
 
   const untrusted = page("isUntrusted");
-  assert.equal(cert(untrusted), "Error overridden: not trusted. The server's identity is not verified.");
+  assert.equal(cert(untrusted), "Error overridden: not trusted");
   assert.deepEqual(untrusted.warnings, ["the page's certificate has an error that was overridden: not trusted"]);
   assert.equal(untrusted.setups[0].certErrors, 1);
 
@@ -396,10 +396,10 @@ test("signature algorithm: value and hover text", () => {
     value: "RSASSA-PSS, RSA 2048, SHA-256",
     hint: "RSASSA-PSS (RFC 8017) with SHA-256, MGF1 with SHA-256, and a 32-byte salt.\n"
       + 'In "rsae", the server key is a plain RSA key (rsaEncryption); "pss" schemes, which Firefox does not offer, need an RSASSA-PSS key.\n'
-      + "RSA 2048: 112-bit classical security (NIST SP 800-56B); not quantum-safe.",
+      + "RSA 2048: estimated 112-bit classical security (NIST SP 800-56B); not quantum-safe.",
   });
   assert.match(alg({ ...TRAD13, signatureSchemeName: "RSA-PSS-SHA512", ...server({ type: "rsa", bits: 4096 }) }).hint,
-    /and a 64-byte salt\.\n.*\nRSA 4096: 152-bit classical security/);
+    /and a 64-byte salt\.\n.*\nRSA 4096: estimated 152-bit classical security/);
   // An RSA size outside the table: no strength line.
   assert.doesNotMatch(alg({ ...TRAD13, signatureSchemeName: "RSA-PSS-SHA384", ...server({ type: "rsa", bits: 2304 }) }).hint, /classical security/);
   assert.equal(alg({ ...TRAD13, signatureSchemeName: "RSA-PSS-SHA384" }).value, "RSASSA-PSS, SHA-384");
@@ -407,11 +407,11 @@ test("signature algorithm: value and hover text", () => {
   assert.deepEqual(alg({ ...TLS12, signatureSchemeName: "RSA-PKCS1-SHA256", ...server({ type: "rsa", bits: 3072 }) }), {
     value: "RSASSA-PKCS1-v1_5, RSA 3072, SHA-256",
     hint: "RSASSA-PKCS1-v1_5 (RFC 8017) with SHA-256. TLS 1.3 allows it only in certificates, not in the handshake.\n"
-      + "RSA 3072: 128-bit classical security (NIST SP 800-56B); not quantum-safe.",
+      + "RSA 3072: estimated 128-bit classical security (NIST SP 800-56B); not quantum-safe.",
   });
   assert.equal(alg({ ...TLS12, signatureSchemeName: "RSA-PKCS1-SHA1" }).value, "RSASSA-PKCS1-v1_5, SHA-1");
   assert.match(alg({ ...TLS12, protocolVersion: "TLSv1", signatureSchemeName: "RSA-PKCS1-SHA1MD5" }).hint,
-    /^The RSA signature of TLS 1\.0 and 1\.1: PKCS #1 v1\.5 over the MD5 and SHA-1 hashes, concatenated \(RFC 4346\)\.$/);
+    /^The RSA signature of TLS 1\.0 and 1\.1: PKCS #1 v1\.5 over the concatenated MD5 and SHA-1 hashes, without a DigestInfo \(RFC 4346\)\.$/);
 
   assert.deepEqual(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-65" }),
     { value: "ML-DSA-65", hint: "ML-DSA-65: NIST security category 3 (FIPS 204).\n1952-byte public key, 3309-byte signature." });
@@ -436,7 +436,7 @@ test("rows: hover texts and Firefox's names", () => {
   assert.equal(get({ ...TRAD13, signatureSchemeName: "RSA-PKCS1-SHA1MD5" }, "Signature scheme").firefox, undefined);
 
   assert.equal(get(PQT, "Protocol").hint, "TLS 1.3 (RFC 9846), the current version and the only one with ML-KEM groups.");
-  assert.equal(get(TLS12, "Protocol").hint, "TLS 1.2 (RFC 5246). No ML-KEM groups: they exist only in TLS 1.3.");
+  assert.equal(get(TLS12, "Protocol").hint, "TLS 1.2 (RFC 5246). No post-quantum key exchange: ML-KEM groups are defined only for TLS 1.3.");
   assert.equal(get({ ...TLS12, protocolVersion: "TLSv1.1" }, "Protocol").hint, "TLS 1.1 (RFC 4346), deprecated by RFC 8996 (2021).");
 
   assert.equal(get(PQT, "Cipher suite").hint,
@@ -516,7 +516,7 @@ test("key exchange components: hover text", () => {
   ].join("\n"));
 
   assert.equal(hint("x25519"), [
-    "Traditional: ECDHE key agreement (RFC 9846; RFC 8422).",
+    "Traditional: ECDHE key agreement (RFC 9846).",
     "X25519: about 128-bit classical security (RFC 7748); not quantum-safe.",
     "Public keys: 32 bytes each side.",
   ].join("\n"));
@@ -562,12 +562,34 @@ test("hover texts: short sentences", () => {
   }
 });
 
-// The RFC 9325 line is only for TLS 1.2, the one version with a choice.
+// The RFC 9325 line is only for TLS 1.2, the one version with a choice;
+// TLS 1.0 and 1.1 have only CBC, a reason RFC 8996 gives.
 test("AEAD hover text: CBC in TLS 1.2 and earlier", () => {
   const aead = (info) => rowOf(buildView(tab([["main_frame", "https://a.example/", { ...TLS12, ...info }]]), "https://a.example/"), "AEAD").hint;
   assert.match(aead({ cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" }), /\nRFC 9325 \(BCP 195\)/);
+  const LEGACY = "CBC with HMAC, MAC-then-encrypt: led to attacks such as Lucky Thirteen. Not in TLS 1.3.\n"
+    + "AEAD ciphers exist only from TLS 1.2, a reason RFC 8996 deprecates TLS 1.0 and 1.1.";
+  assert.equal(aead({ protocolVersion: "TLSv1.1", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" }), LEGACY);
+  // TLS 1.0 also has no per-record IV for CBC; TLS 1.1 added it.
   assert.equal(aead({ protocolVersion: "TLSv1", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" }),
-    "CBC with HMAC, MAC-then-encrypt: led to attacks such as Lucky Thirteen. Not in TLS 1.3.");
+    `${LEGACY}\nTLS 1.0 also lacks a per-record IV for CBC (RFC 8996).`);
   assert.doesNotMatch(aead({}), /RFC 9325/);
 });
 
+
+// ECDHE cites RFC 9846 in TLS 1.3, which obsoletes RFC 8422, the ECC
+// specification for TLS 1.2 and earlier; FFDHE keeps RFC 7919.
+test("key exchange reference by TLS version", () => {
+  const first = (keaGroupName, protocolVersion) => keyExchangeComponents(classifyGroup(keaGroupName), protocolVersion).hint.split("\n")[0];
+  assert.equal(first("x25519", "TLSv1.3"), "Traditional: ECDHE key agreement (RFC 9846).");
+  assert.equal(first("x25519", "TLSv1.2"), "Traditional: ECDHE key agreement (RFC 8422).");
+  assert.equal(first("P256", "TLSv1.3"), "Traditional: ECDHE key agreement (RFC 9846).");
+  assert.equal(first("P384", "TLSv1"), "Traditional: ECDHE key agreement (RFC 8422).");
+  assert.equal(first("FF 2048", "TLSv1.3"), "Traditional: DHE key agreement (RFC 7919).");
+});
+
+test("ECH hover text", () => {
+  const ech = (usedEch) => buildView(tab([["main_frame", "https://a.example/", { ...TRAD13, usedEch }]]), "https://a.example/")
+    .page.sections.flatMap((x) => x.rows).find((r) => r.term === "ECH").hint;
+  assert.equal(ech(true), "The server name was sent encrypted (RFC 9849); the visible ClientHello carries the public name from the ECH configuration instead.");
+});

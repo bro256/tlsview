@@ -73,7 +73,7 @@ The two summary lines under the headline. Hover each line for its reason, and th
 
 | Check | Expected |
 |---|---|
-| Any public https site | **Root**, **Intermediate**(s) and **Server**, in that order and indented under **Certificate**, each with its key type and, on a second line, `signed with …`; the root ends in `, built into Firefox`. Compare with the certificate viewer (padlock → Connection secure → More information → View Certificate), which shows each certificate's public key algorithm and size or curve, and its signature algorithm. Hover each: the hover text starts with `Subject CN:` and `Issuer CN:`, matching the viewer's names (the root's issuer is marked `self-issued`); then the root says its signature is not checked, the others that Firefox checked it. **Copy report** has no certificate names. |
+| Any public https site | **Root**, **Intermediate**(s) and **Server**, in that order and indented under **Certificate**, each with its key type and, on a second line, `signed with …`; the root ends in `, built into Firefox`. Compare with the certificate viewer (padlock → Connection secure → More information → View Certificate), which shows each certificate's public key algorithm and size or curve, and its signature algorithm. Hover each: the hover text starts with the key's strength, e.g. `RSA 4096: estimated 152-bit classical security (NIST SP 800-56B); not quantum-safe.`; then the root says its signature is not checked, the others that Firefox checked it; then `Subject CN:` and `Issuer CN:`, matching the viewer's names (the root's issuer is marked `self-issued`). **Copy report** has no certificate names. |
 | Any public https site, hover **Server**, **Intermediate** and **Root** | After the names: `Valid: … to … UTC (expires in N days)`, matching Not Before and Not After in the certificate viewer (which may show local time). N is whole days left when the popup opens. **Copy report** ends each certificate's line with `; valid …`. |
 | A site whose chain has an ECDSA P-256 intermediate | The intermediate's hover text starts with the P-256 reason. **Authentication:** amber `! Traditional: …` naming the signature; its hover text starts with `Marked amber for the P-256 CA key in the chain (Intermediate).` |
 | A site with a certificate from your own CA (test profile with its root imported, see "Root added to this computer") and a P-256 CA key | The same hover text and amber **Authentication**, as for a public chain. Root ends in `, added to this computer`. |
@@ -89,7 +89,7 @@ Firefox shows a warning page for these sites. Choose **Advanced → Accept the R
 
 | Check | Expected |
 |---|---|
-| Open https://expired.badssl.com/ | Icon with the corner mark. **Certificate:** `Error overridden: expired or not yet valid. The server's identity is not verified.` The same reason in the warning and the tooltip. |
+| Open https://expired.badssl.com/ | Icon with the corner mark. **Certificate:** `Error overridden: expired or not yet valid`; its hover text says the server is not verified. The same reason in the warning and the tooltip. |
 | Open https://wrong.host.badssl.com/ | As above, with `not valid for this host name` |
 | Open https://self-signed.badssl.com/ | As above, with `not trusted` |
 | Open any https site without an exception | **Certificate:** `Verified by Firefox`; no certificate warning |
