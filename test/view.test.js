@@ -604,3 +604,14 @@ test("delegated credential", () => {
   assert.equal(auth({ usedDelegatedCredentials: false }).hint, undefined);
   assert.equal(auth({}).hint, undefined);
 });
+
+// Before TLS 1.3, a session ticket can undo forward secrecy if the server's
+// ticket key leaks (RFC 9325, section 3.4).
+test("forward secrecy: session tickets before TLS 1.3", () => {
+  const fs = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/")
+    .page.sections.flatMap((x) => x.rows).find((r) => r.term === "Forward secrecy").hint;
+  const TICKET = "Before TLS 1.3, a session ticket holds the session secret under a server key: if that key leaks, the session can be decrypted (RFC 9325).";
+  assert.ok(fs(TLS12).endsWith(`\n${TICKET}`));
+  assert.ok(!fs(TRAD13).includes("session ticket"));
+  assert.ok(!fs({ state: "secure", protocolVersion: "TLSv1.2", cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256" }).includes("session ticket"));
+});

@@ -119,6 +119,7 @@ Remove the imported root and delete the test profile afterwards.
 | Open https://cbc.badssl.com/ (offers only CBC cipher suites, TLS 1.1 and 1.2) | **Encryption:** a CBC cipher with HMAC, e.g. `AES-256-CBC + HMAC-SHA1`; **AEAD:** `No`, its hover text ending with RFC 9325's recommendation. **Confidentiality:** amber; its hover text ends with `The records also use CBC with MAC-then-encrypt, which RFC 9325 says SHOULD NOT be used.` |
 | Open https://static-rsa.badssl.com/ and check its cipher suite | With a `TLS_RSA_WITH_AES_*_CBC_SHA` suite: **AEAD:** `No`, and the same last line in the **Confidentiality** hover text. With a GCM suite: **AEAD:** `Yes`. |
 | Open any TLS 1.3 site | **Encryption:** `AES-128-GCM`, `AES-256-GCM` or `ChaCha20-Poly1305`; **AEAD:** `Yes` |
+| https://tls-v1-2.badssl.com:1012/ | **Forward secrecy:** `Yes`; its hover text ends with the session ticket line (`Before TLS 1.3, a session ticket holds the session secret …`). On a TLS 1.3 site the line is absent. |
 | https://tls-v1-0.badssl.com:1010/ with `enable-deprecated` | **AEAD:** `No`; its hover text has no RFC 9325 line, as TLS 1.0 has only CBC suites |
 
 ## Connections Firefox reuses or reports differently
