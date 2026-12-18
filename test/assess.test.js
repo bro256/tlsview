@@ -371,6 +371,12 @@ test("authentication: RSA keys under 2048 bits", () => {
   assert.equal(authenticationOf(ca).value, "Deprecated key: RSA 1024 (Intermediate)");
   assert.equal(signatureFinding(ca), null);
 
+  // With a delegated credential the server's key does not sign the
+  // handshake: the reason stays on the chain row and in the summary.
+  const delegated = record("ECDSA-P256-SHA256", [key("server", 1024), key("root", 2048)], { usedDelegatedCredentials: true });
+  assert.equal(authenticationOf(delegated).value, "Deprecated key: RSA 1024 (Server)");
+  assert.equal(signatureFinding(delegated), "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.");
+
   // A red signature's reason follows.
   const sha1 = record("RSA-PKCS1-SHA1", [key("server", 1024), key("root", 2048)], { ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256" });
   assert.equal(authenticationOf(sha1).hint, `${WEAK}\nSHA-1 handshake signatures are deprecated by RFC 9155 (2021).`);

@@ -593,3 +593,14 @@ test("ECH hover text", () => {
     .page.sections.flatMap((x) => x.rows).find((r) => r.term === "ECH").hint;
   assert.equal(ech(true), "The server name was sent encrypted (RFC 9849); the visible ClientHello carries the public name from the ECH configuration instead.");
 });
+
+// A delegated credential (RFC 9345) signs the handshake instead of the
+// certificate's key: said on the Signature scheme row.
+test("delegated credential", () => {
+  const auth = (info) => buildView(tab([["main_frame", "https://a.example/", { ...TRAD13, signatureSchemeName: "ECDSA-P256-SHA256", ...info }]]), "https://a.example/")
+    .page.sections.find((x) => x.title === "Authentication").rows[0];
+  assert.equal(auth({ usedDelegatedCredentials: true }).hint,
+    "Signed with a delegated credential (RFC 9345): a short-lived key signed by the certificate's key.");
+  assert.equal(auth({ usedDelegatedCredentials: false }).hint, undefined);
+  assert.equal(auth({}).hint, undefined);
+});
