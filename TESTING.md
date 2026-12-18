@@ -91,10 +91,11 @@ Firefox shows a warning page for these sites. Choose **Advanced → Accept the R
 
 | Check | Expected |
 |---|---|
-| Open https://expired.badssl.com/ | Icon with the corner mark. **Certificate:** `Error overridden: expired or not yet valid`; its hover text says the server is not verified. The same reason in the warning and the tooltip. |
+| Open https://expired.badssl.com/ | Icon with the corner mark. **Certificate:** `Error overridden: expired or not yet valid`; its hover text says the server is not verified. **CT:** `Not checked`. The same reason in the warning and the tooltip. |
 | Open https://wrong.host.badssl.com/ | As above, with `not valid for this host name` |
 | Open https://self-signed.badssl.com/ | As above, with `not trusted` |
-| Open any https site without an exception | **Certificate:** `Verified by Firefox`; no certificate warning |
+| Open any https site without an exception | **Certificate:** `Verified by Firefox`; no certificate warning. **CT:** `Compliant`, after the chain; the same line in **Copy report** |
+| Open https://no-sct.badssl.com/ | If the warning page shows `MOZILLA_PKIX_ERROR_INSUFFICIENT_CERTIFICATE_TRANSPARENCY`: **Certificate:** `Error overridden: not trusted`; **CT:** `Not compliant: too few SCTs` |
 | Open https://static-rsa.badssl.com/ | **Signature scheme:** `None: RSA key transport has no handshake signature` |
 
 The test.openquantumsafe.org pages also need an exception, so they show the corner mark and `not trusted` as well.
@@ -106,7 +107,7 @@ Use a separate Firefox profile (`about:profiles` → **Create a New Profile**), 
 | Check | Expected |
 |---|---|
 | Any public https site, e.g. https://github.com/ | **Certificate:** `Verified by Firefox`; no blue note |
-| An https site whose certificate comes from your own CA, with the CA's root imported in the test profile (Settings → Privacy & Security → View Certificates → Authorities → Import, tick "Trust this CA to identify websites") | **Certificate:** `Verified by Firefox, through a root added to this computer: <root's common name>`. A blue note says the root was added to this computer. The icon has no corner mark. The tooltip ends with `Note: certificate root added to this computer (<name>)`. Copy report has a **Notes** section. |
+| An https site whose certificate comes from your own CA, with the CA's root imported in the test profile (Settings → Privacy & Security → View Certificates → Authorities → Import, tick "Trust this CA to identify websites") | **Certificate:** `Verified by Firefox, through a root added to this computer: <root's common name>`. A blue note says the root was added to this computer. The icon has no corner mark. The tooltip ends with `Note: certificate root added to this computer (<name>)`. Copy report has a **Notes** section. **CT:** `Not checked: root added to this computer` |
 | A public site through an intercepting proxy, e.g. `mitmproxy` with its CA imported in the test profile | As above, with the proxy's root name (`mitmproxy`) |
 | A site with an overridden certificate error, e.g. https://self-signed.badssl.com/ | No blue note: the certificate error warning only |
 

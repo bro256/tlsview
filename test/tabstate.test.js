@@ -43,7 +43,7 @@ test("records the main frame with its signature", () => {
   assert.equal(s.pageOrigin, "https://example.com");
   assert.deepEqual(s.mainFrame, {
     ...setupOf(HYBRID), signatureSchemeName: "ECDSA-P256-SHA256",
-    hsts: null, usedEch: null, usedDelegatedCredentials: null, hstsHeader: null, certError: null, localRoot: null, chainKeys: null,
+    hsts: null, usedEch: null, usedDelegatedCredentials: null, certificateTransparency: null, hstsHeader: null, certError: null, localRoot: null, chainKeys: null,
   });
 });
 

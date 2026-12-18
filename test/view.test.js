@@ -615,3 +615,35 @@ test("forward secrecy: session tickets before TLS 1.3", () => {
   assert.ok(!fs(TRAD13).includes("session ticket"));
   assert.ok(!fs({ state: "secure", protocolVersion: "TLSv1.2", cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256" }).includes("session ticket"));
 });
+
+// Certificate Transparency, as Firefox reports it, in its own row after the
+// chain; unknown and missing values are not shown.
+test("certificate transparency", () => {
+  const auth = (info) => buildView(tab([["main_frame", "https://a.example/", { ...TRAD13, ...info }]]), "https://a.example/")
+    .page.sections.find((x) => x.title === "Authentication").rows;
+  const ct = (info) => {
+    const r = auth(info).find((x) => x.term === "CT");
+    return r && [r.value, r.hint];
+  };
+  const CT = "Certificate Transparency (RFC 6962): ";
+  assert.deepEqual(ct({ certificateTransparencyStatus: "policy_compliant" }), ["Compliant",
+    `${CT}the server certificate came with signed timestamps (SCTs) from enough distinct public logs and log operators, as Firefox requires.`]);
+  assert.deepEqual(ct({ certificateTransparencyStatus: "policy_not_enough_scts", isUntrusted: true }), ["Not compliant: too few SCTs",
+    `${CT}too few signed timestamps (SCTs) for the server certificate from logs Firefox accepts.`]);
+  assert.deepEqual(ct({ certificateTransparencyStatus: "policy_not_diverse_scts" }), ["Not compliant: too few logs or log operators",
+    `${CT}the server certificate's signed timestamps (SCTs) come from too few distinct logs or log operators.`]);
+  const local = { certificateTransparencyStatus: "not_applicable",
+    certificates: [{ subject: "CN=a.example" }, { subject: "CN=Contoso Root CA", isBuiltInRoot: false }] };
+  assert.deepEqual(ct(local), ["Not checked: root added to this computer",
+    `${CT}Firefox checks it only for chains to a root built into Firefox.`]);
+  assert.deepEqual(ct({ certificateTransparencyStatus: "not_applicable", isNotValidAtThisTime: true }), ["Not checked",
+    `${CT}Firefox checks it only for a verified chain.`]);
+  assert.deepEqual(ct({ certificateTransparencyStatus: "not_applicable" }), ["Not checked",
+    `${CT}Firefox skips it when CT is turned off or its built-in list of logs has expired.`]);
+  // After the chain, not indented; the Certificate hover is unchanged.
+  const rows = auth(local);
+  assert.deepEqual(rows.slice(-2).map((r) => [r.term, r.sub ?? false]), [["Chain", true], ["CT", false]]);
+  assert.equal(rows.find((r) => r.term === "Certificate").hint, undefined);
+  assert.equal(ct({ certificateTransparencyStatus: "unknown" }), undefined);
+  assert.equal(ct({}), undefined);
+});

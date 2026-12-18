@@ -148,3 +148,8 @@ test("report: validity of the chain's certificates", () => {
   // META.time is 2026-11-16T09:30:15Z: 76 whole days before notAfter.
   assert.match(text, /\n {6}Root: RSA 4096, built into Firefox; signed with Ed25519\n {6}Server: EC P-384; signed with Ed25519; valid 2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC \(expires in 76 days\)\n/);
 });
+
+test("report: certificate transparency", () => {
+  const text = reportText(view([["main_frame", "https://a.example/", { ...PQT, certificateTransparencyStatus: "policy_compliant" }]]), META);
+  assert.match(text, /\n {4}Certificate: Verified by Firefox\n {6}Chain: not reported\n {4}CT: Compliant\n/);
+});
