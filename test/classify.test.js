@@ -6,8 +6,9 @@ import {
   classifyGroup, isRsaKeyTransport, forwardSecrecy, recordProtection, cipherSuiteParts, signatureKind, signatureIanaName,
 } from "../lib/classify.js";
 
-// Every name getKeaGroupName() in Firefox can return (nsNSSCallbacks.cpp),
-// and the expected mode.
+// Every name getKeaGroupName() in Firefox returns for a group Firefox can
+// negotiate (nsNSSCallbacks.cpp, nsNSSIOLayer.cpp), or that NSS supports
+// and Firefox may offer later, and the expected mode.
 const FIREFOX_NAMES = {
   P256: "classical",
   P384: "classical",
@@ -16,19 +17,22 @@ const FIREFOX_NAMES = {
   "FF 2048": "classical",
   "FF 3072": "classical",
   custom: "classical",
-  xyber768d00: "hybrid",
   mlkem768x25519: "hybrid",
   secp256r1mlkem768: "hybrid",
   secp384r1mlkem1024: "hybrid",
   mlkem1024: "pq",
-  none: "none",
   "unknown group": "unknown",
 };
+
+// Round-3 Kyber, which NSS removed, and "none", which
+// webRequest.getSecurityInfo() never passes on: not recognised.
+const NEVER_REPORTED = ["xyber768d00", "none"];
 
 test("classifies every Firefox group name", () => {
   for (const [name, mode] of Object.entries(FIREFOX_NAMES)) {
     assert.equal(classifyGroup(name).mode, mode, name);
   }
+  for (const name of NEVER_REPORTED) assert.equal(classifyGroup(name).mode, "unknown", name);
 });
 
 test("maps Firefox names to IANA names", () => {
@@ -36,7 +40,6 @@ test("maps Firefox names to IANA names", () => {
   assert.equal(classifyGroup("mlkem768x25519").codepoint, 0x11ec);
   assert.equal(classifyGroup("mlkem1024").name, "MLKEM1024");
   assert.equal(classifyGroup("P256").name, "secp256r1");
-  assert.equal(classifyGroup("xyber768d00").status, "obsolete");
 });
 
 test("accepts IANA names, case-insensitively", () => {
@@ -66,28 +69,15 @@ test("registry entries are consistent", () => {
     seenCodepoints.add(g.codepoint);
 
     assert.ok(["classical", "hybrid", "pq"].includes(g.mode), g.name);
-    assert.ok(["rfc", "draft", "obsolete"].includes(g.status), g.name);
-    // "[RFC-ietf-..." (approved draft) does not count as a published RFC.
-    if (g.status === "rfc") assert.ok(g.reference.includes("[RFC "), g.name);
-    if (g.status === "draft") assert.ok(!g.reference.includes("[RFC "), g.name);
     assert.ok(["Y", "N", "D"].includes(g.recommended), g.name);
     assert.equal(g.classical !== null, g.mode !== "pq", g.name + ": classical component");
     assert.equal(g.pq !== null, g.mode !== "classical", g.name + ": pq component");
-    if (g.pq) {
-      assert.ok([1, 3, 5].includes(g.pq.nistCategory), g.name);
-      // ML-KEM categories come from FIPS 203; anything else is a claim.
-      const expectedSource = g.pq.alg.startsWith("ML-KEM-")
-        ? "FIPS 203"
-        : "claimed in the round-3 submission";
-      assert.equal(g.pq.categorySource, expectedSource, g.name);
-    }
-    // Facts for the hover text exist for every current component, and every
-    // ML-KEM hybrid says which part comes first.
-    if (g.status !== "obsolete") {
-      if (g.classical) assert.ok(TRADITIONAL[g.classical], g.name + ": traditional facts");
-      if (g.pq) assert.ok(ML_KEM[g.pq.alg], g.name + ": ML-KEM sizes");
-    }
-    assert.equal(typeof g.pqFirst === "boolean", g.mode === "hybrid" && g.status !== "obsolete", g.name + ": pqFirst");
+    if (g.pq) assert.ok([1, 3, 5].includes(g.pq.nistCategory), g.name);
+    // Facts for the hover text exist for every component, and every ML-KEM
+    // hybrid says which part comes first.
+    if (g.classical) assert.ok(TRADITIONAL[g.classical], g.name + ": traditional facts");
+    if (g.pq) assert.ok(ML_KEM[g.pq.alg], g.name + ": ML-KEM sizes");
+    assert.equal(typeof g.pqFirst === "boolean", g.mode === "hybrid", g.name + ": pqFirst");
   }
 });
 

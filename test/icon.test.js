@@ -9,7 +9,7 @@ import { iconFor, PLAIN_ICON, NOT_INSPECTABLE } from "../lib/icon.js";
 const TLS13 = { state: "secure", protocolVersion: "TLSv1.3", cipherSuite: "TLS_AES_128_GCM_SHA256" };
 const PQT = { ...TLS13, keaGroupName: "mlkem768x25519" };
 const PQ = { ...TLS13, keaGroupName: "mlkem1024" };
-const KYBER = { ...TLS13, keaGroupName: "xyber768d00" };
+const UNRECOGNISED = { ...TLS13, keaGroupName: "brand-new-group" };
 const TRAD13 = { ...TLS13, keaGroupName: "x25519" };
 const NO_GROUP = { ...TLS13, keaGroupName: null };
 const TLS12 = { state: "secure", protocolVersion: "TLSv1.2", keaGroupName: "P256" };
@@ -75,11 +75,9 @@ test("tooltip: headline, key exchange, cipher suite", () => {
   assert.equal(page({ ...TLS12, keaGroupName: "custom", cipherSuite: "TLS_DHE_RSA_WITH_AES_128_CBC_SHA" }).title,
     "TLS 1.2 · traditional key exchange (not post-quantum)\nKey exchange: DHE, custom prime\n" +
     "Cipher suite: TLS_DHE_RSA_WITH_AES_128_CBC_SHA");
-  assert.equal(page(KYBER).title,
-    "Key exchange not determined\nTLS 1.3, obsolete group: X25519Kyber768Draft00 (not supported by current Firefox)");
+  assert.equal(page(UNRECOGNISED).title,
+    "Key exchange not determined\nTLS 1.3, group not recognised: brand-new-group");
   assert.equal(page(NO_GROUP).title, "Key exchange not determined\nTLS 1.3, group not reported");
-  assert.equal(page({ ...TLS13, keaGroupName: "none" }).title,
-    "Key exchange not determined\nTLS 1.3, no key exchange group");
   assert.equal(page({ state: "secure", protocolVersion: "unknown" }).title,
     "Key exchange not determined\nTLS version not reported");
 });

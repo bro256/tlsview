@@ -58,7 +58,6 @@ test("confidentiality: not determined, with the reason on hover", () => {
   const missing = notDetermined({ state: "insecure" }, "https://a.example/");
   assert.deepEqual([missing.level, missing.value], ["info", "Not determined"]);
   assert.match(missing.hint, /no TLS details/);
-  assert.match(notDetermined({ ...TLS13, keaGroupName: "xyber768d00" }).hint, /^Obsolete pre-standard group/);
   assert.match(notDetermined({ ...TLS13, keaGroupName: null }).hint, /reported no key exchange group/);
   assert.match(notDetermined({ ...TLS13, keaGroupName: "unknown group" }).hint, /reported no key exchange group/);
 });
@@ -116,7 +115,7 @@ test("every hover text is one or two full sentences", () => {
     { ...TLS13, keaGroupName: "mlkem768x25519", signatureSchemeName: "ECDSA-P256-SHA256" },
     { ...TLS13, keaGroupName: "mlkem1024", signatureSchemeName: "ML-DSA-65" },
     { ...TLS13, keaGroupName: "x25519", signatureSchemeName: "ECDSA-P384-SHA384" },
-    { ...TLS13, keaGroupName: "xyber768d00", signatureSchemeName: "ECDSA-SHA1" },
+    { ...TLS13, keaGroupName: "x25519", signatureSchemeName: "ECDSA-SHA1" },
     { ...TLS12, cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256" },
     { ...TLS12, protocolVersion: "TLSv1", signatureSchemeName: "RSA-PKCS1-SHA1MD5" },
     { ...TLS13, keaGroupName: "x25519", isDomainMismatch: true },

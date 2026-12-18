@@ -42,7 +42,7 @@ A level is set by the TLS version and the key exchange only. The cipher suite, f
 | <img src="icons/step-tls11.svg" width="24" alt="1.1"> | TLS 1.1 | Deprecated. | [RFC 8996](https://www.rfc-editor.org/rfc/rfc8996) (deprecation) |
 | <img src="icons/step-tls10.svg" width="24" alt="1.0"> | TLS 1.0 | Deprecated. | [RFC 8996](https://www.rfc-editor.org/rfc/rfc8996) (deprecation) |
 | <img src="icons/step-insecure.svg" width="24" alt="✕"> | No HTTPS | Loaded over plain HTTP, without TLS. | – |
-| <img src="icons/step-unknown.svg" width="24" alt="?"> | Not determined | TLS version or key exchange group not reported, not recognised, or obsolete; or an https response that Firefox reported without TLS details. Not ranked. | – |
+| <img src="icons/step-unknown.svg" width="24" alt="?"> | Not determined | TLS version or key exchange group not reported or not recognised; or an https response that Firefox reported without TLS details. Not ranked. | – |
 
 A corner mark on the icon (<img src="icons/step-pqt-warn.svg" width="20" alt="PQ with warning">) means something in the tab needs attention:
 
@@ -62,7 +62,7 @@ Cipher suite: TLS_AES_128_GCM_SHA256
 
 ## Key exchange groups
 
-Groups are identified by their [IANA TLS Supported Groups](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8) name. The table lists every group TLSView recognises; it covers every group name current Firefox reports.
+Groups are identified by their [IANA TLS Supported Groups](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8) name. The table lists every group TLSView recognises: the groups Firefox can negotiate, by default or with a setting, and SecP256r1MLKEM768 and SecP384r1MLKEM1024. Firefox does not offer these two, but NSS, Firefox's TLS library, supports them (NSS 3.118) and Firefox already has names for them, so a Firefox build or version that offers them is shown correctly. Firefox also names the obsolete X25519Kyber768Draft00, which NSS has removed: it cannot occur and is not recognised.
 
 | IANA name | Firefox name | Type | Offered by Firefox |
 |---|---|---|---|
@@ -70,7 +70,6 @@ Groups are identified by their [IANA TLS Supported Groups](https://www.iana.org/
 | SecP256r1MLKEM768 | `secp256r1mlkem768` | PQ/T hybrid, ML-KEM-768 (category 3) + P-256 | no |
 | SecP384r1MLKEM1024 | `secp384r1mlkem1024` | PQ/T hybrid, ML-KEM-1024 (category 5) + P-384 | no |
 | MLKEM1024 | `mlkem1024` | pure PQ, ML-KEM-1024 (category 5) | only with `security.tls.enable_mlkem1024` |
-| X25519Kyber768Draft00 | `xyber768d00` | PQ/T hybrid with pre-standard Kyber; obsolete, not supported by current Firefox; shown as Not determined | no |
 | x25519 | `x25519` | traditional | yes |
 | secp256r1, secp384r1, secp521r1 | `P256`, `P384`, `P521` | traditional | yes |
 | ffdhe2048, ffdhe3072 | `FF 2048`, `FF 3072` | traditional | only if DHE cipher suites are enabled |

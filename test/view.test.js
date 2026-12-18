@@ -106,19 +106,14 @@ test("headline and key exchange type per step", () => {
     [PURE, "TLS 1.3 · pure post-quantum key exchange", ["Algorithm", "ML-KEM-1024"]],
     [TRAD13, "TLS 1.3 · traditional key exchange (not post-quantum)", ["Algorithm", "ECDHE, X25519"]],
     [TLS12, "TLS 1.2 · traditional key exchange (not post-quantum)", ["Algorithm", "ECDHE, P-256"]],
-    [{ ...TLS12, keaGroupName: "none" }, "TLS 1.2 · traditional key exchange (not post-quantum)",
-      ["Algorithm", "No key exchange group reported (for example, RSA key transport)"]],
     [{ ...TLS12, keaGroupName: "custom" }, "TLS 1.2 · traditional key exchange (not post-quantum)",
       ["Algorithm", "DHE, custom prime"]],
     [{ ...TLS12, keaGroupName: "FF 2048" }, "TLS 1.2 · traditional key exchange (not post-quantum)",
       ["Algorithm", "DHE, FFDHE-2048"]],
     [{ state: "secure", protocolVersion: "TLSv1", keaGroupName: "P256" }, "TLS 1.0 · deprecated protocol",
       ["Algorithm", "ECDHE, P-256"]],
-    [{ ...TLS13, keaGroupName: "xyber768d00" }, "Key exchange not determined",
-      ["Components", "X25519 + Kyber768 round 3 (obsolete)"]],
     [{ ...TLS12, keaGroupName: null, cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256" },
       "TLS 1.2 · traditional key exchange (not post-quantum)", undefined],
-    [{ ...TLS13, keaGroupName: "none" }, "Key exchange not determined", ["Algorithm", "No key exchange group reported"]],
     [NO_GROUP, "Key exchange not determined", undefined],
   ];
   for (const [info, expectedHeadline, expectedRow] of cases) {
@@ -191,8 +186,7 @@ test("labels", () => {
   assert.equal(protocolLabel("TLSv1.3"), "TLS 1.3");
   assert.equal(protocolLabel("unknown"), "unknown");
   assert.equal(protocolLabel(null), "not reported");
-  assert.equal(referenceLabel("[draft-tls-westerbaan-xyber768d00-02]; [RFC 10024]"),
-    "draft-tls-westerbaan-xyber768d00-02; RFC 10024");
+  assert.equal(referenceLabel("[RFC 9846]; [RFC 8422]"), "RFC 9846; RFC 8422");
   assert.equal(referenceLabel("[RFC-ietf-tls-mlkem-10]"), "draft-ietf-tls-mlkem (approved, not yet an RFC)");
   assert.equal(referenceLabel("[draft-yang-tls-hybrid-sm2-mlkem-03]"), "draft-yang-tls-hybrid-sm2-mlkem-03");
   assert.equal(plural(1, "response"), "1 response");
@@ -530,12 +524,9 @@ test("key exchange components: hover text", () => {
   assert.match(hint("FF 2048", "TLSv1.2"), /\nFFDHE-2048: 112-bit classical security/);
   assert.equal(hint("custom", "TLSv1.2"),
     "Traditional: DHE key agreement with a server-chosen prime, not an RFC 7919 group. Not quantum-safe.");
-  assert.equal(hint("xyber768d00"),
-    "Obsolete pre-standard hybrid: X25519 + round-3 Kyber768, not FIPS 203 ML-KEM. Not supported by current Firefox.");
-  assert.equal(hint("none"), undefined);
 
   // Every line is a sentence.
-  for (const name of ["mlkem768x25519", "secp256r1mlkem768", "secp384r1mlkem1024", "mlkem1024", "x25519", "P256", "P384", "P521", "FF 2048", "FF 3072", "custom", "xyber768d00"]) {
+  for (const name of ["mlkem768x25519", "secp256r1mlkem768", "secp384r1mlkem1024", "mlkem1024", "x25519", "P256", "P384", "P521", "FF 2048", "FF 3072", "custom"]) {
     for (const line of hint(name).split("\n")) assert.match(line, /^[A-Z].*\.$/, `${name}: ${line}`);
   }
 });

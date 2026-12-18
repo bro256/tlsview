@@ -7,7 +7,7 @@ const TLS13 = { state: "secure", protocolVersion: "TLSv1.3", cipherSuite: "TLS_A
 const HYBRID = { ...TLS13, keaGroupName: "mlkem768x25519", signatureSchemeName: "ECDSA-P256-SHA256" };
 const PURE = { ...TLS13, keaGroupName: "mlkem1024" };
 const TRAD13 = { ...TLS13, keaGroupName: "x25519" };
-const KYBER = { ...TLS13, keaGroupName: "xyber768d00" };
+const UNRECOGNISED = { ...TLS13, keaGroupName: "brand-new-group" };
 const NO_GROUP = { ...TLS13, keaGroupName: null };
 const TLS12 = {
   state: "secure", protocolVersion: "TLSv1.2", keaGroupName: "P256",
@@ -36,16 +36,14 @@ test("stepOf places every kind of setup", () => {
   assert.equal(stepOf(TLS12), "tls12");
   assert.equal(stepOf(TRAD13), "tls13-classical");
   assert.equal(stepOf(HYBRID), "tls13-hybrid");
-  assert.equal(stepOf(KYBER), "unknown");
+  assert.equal(stepOf(UNRECOGNISED), "unknown");
   assert.equal(stepOf(PURE), "tls13-pq");
   assert.equal(stepOf(NO_GROUP), "unknown");
-  assert.equal(stepOf({ ...TLS13, keaGroupName: "none" }), "unknown");
   assert.equal(stepOf({ ...TLS13, keaGroupName: "unknown group" }), "unknown");
   assert.equal(stepOf({ state: "secure", protocolVersion: "unknown", keaGroupName: "x25519" }), "unknown");
 });
 
 test("TLS 1.2 and earlier are placed by version, whatever the group", () => {
-  assert.equal(stepOf({ ...TLS12, keaGroupName: "none" }), "tls12");
   assert.equal(stepOf({ ...TLS12, keaGroupName: null }), "tls12");
   assert.equal(stepOf({ ...TLS12, keaGroupName: "mlkem768x25519" }), "tls12");
 });
@@ -132,7 +130,7 @@ test("an HTTP page never warns", () => {
 test("setup titles", () => {
   const title = (info) => setupTitle(summarize(tab([["main_frame", "https://a.example/", info]])).setups[0]);
   assert.equal(title(HYBRID), "TLS 1.3 · X25519MLKEM768 · hybrid post-quantum");
-  assert.equal(title(KYBER), "Not determined · TLS 1.3 · X25519Kyber768Draft00 (obsolete)");
+  assert.equal(title(UNRECOGNISED), "Not determined · TLS 1.3 · brand-new-group");
   assert.equal(title({ ...TLS12, keaGroupName: null, cipherSuite: "TLS_RSA_WITH_AES_256_CBC_SHA" }),
     "TLS 1.2 · RSA key transport");
   assert.equal(title(PURE), "TLS 1.3 · MLKEM1024 · pure post-quantum");

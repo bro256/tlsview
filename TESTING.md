@@ -33,9 +33,9 @@ test.openquantumsafe.org is the Open Quantum Safe project's test server. Each po
 
 Do not open any page of the server on port 443 (https://test.openquantumsafe.org/…) in the test profile. It sends `Strict-Transport-Security`, and HSTS applies to every port of a host (RFC 6797), so Firefox then removes the option to accept the test certificate on all test ports. If that happened: Library (**Ctrl+Shift+H**) → right-click the site → **Forget About This Site**.
 
-## Groups Firefox names but does not offer
+## Groups Firefox does not offer
 
-These connections are expected to **fail** in Firefox, because Firefox does not offer the group:
+These connections are expected to **fail** in Firefox, because Firefox does not offer the group. If SecP384r1MLKEM1024 connects, Firefox now offers it, and TLSView should show `TLS 1.3 · hybrid post-quantum key exchange`, with **Components** `P-384 + ML-KEM-1024`. If MLKEM768 connects, TLSView must add it: until then it shows *Not determined*.
 
 | URL | Group |
 |---|---|
