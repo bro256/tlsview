@@ -339,5 +339,49 @@ test("certificate key strength lines", async () => {
   assert.equal(keyStrengthLine({ type: "rsa", bits: 3072 }), "RSA 3072: estimated 128-bit classical security (NIST SP 800-56B); not quantum-safe.");
   assert.equal(keyStrengthLine({ type: "ec", curve: "P-521" }), "P-521: 256-bit classical security (NIST SP 800-57); not quantum-safe.");
   assert.equal(keyStrengthLine({ type: "ML-DSA-87" }), "ML-DSA-87: NIST security category 5 (FIPS 204).");
-  for (const key of [{ type: "rsa", bits: 1024 }, { type: "ec", curve: null }, { type: "Ed25519" }, null]) assert.equal(keyStrengthLine(key), null);
+  // Under 2048 bits: SP 800-57 rates only 1024.
+  assert.equal(keyStrengthLine({ type: "rsa", bits: 1024 }), "RSA 1024: 80-bit classical security (NIST SP 800-57); not quantum-safe.");
+  assert.equal(keyStrengthLine({ type: "rsa", bits: 1536 }), "RSA 1536: under 112-bit classical security; not quantum-safe.");
+  for (const key of [{ type: "ec", curve: null }, { type: "Ed25519" }, null]) assert.equal(keyStrengthLine(key), null);
+});
+
+// RSA keys of 1024 to 2047 bits, which Firefox accepts only under a root
+// added to this computer: red, wherever they are in the chain.
+test("authentication: RSA keys under 2048 bits", () => {
+  const WEAK = "RSA keys under 2048 bits are below NIST's 112-bit minimum: disallowed for signature generation, legacy use for signature verification (NIST SP 800-131A Rev. 2). Firefox accepts them only under a root added to this computer.";
+  const key = (role, bits) => ({ role, key: { type: "rsa", bits }, signature: "sha256WithRSAEncryption", subjectName: role, issuerName: null, selfIssued: false, builtInRoot: false, validity: null });
+  const record = (signatureSchemeName, chainKeys, info = {}) => {
+    const m = main({ ...TLS13, keaGroupName: "x25519", signatureSchemeName, ...info });
+    m.chainKeys = chainKeys;
+    return m;
+  };
+
+  const server = record("RSA-PSS-SHA256", [key("server", 1024), key("intermediate", 2048), key("root", 4096)]);
+  assert.deepEqual(authenticationOf(server), { level: "bad", value: "Deprecated key: RSA 1024 (Server)", hint: WEAK });
+  assert.equal(signatureFinding(server), WEAK);
+  const rows = chainKeyRows(server);
+  assert.ok(rows[2].hint.startsWith(`${WEAK}\nRSA 1024: 80-bit classical security (NIST SP 800-57); not quantum-safe.\n`));
+  assert.ok(!rows[1].hint.includes(WEAK));
+
+  // Several keys: grouped by size, in chain order.
+  const several = record("RSA-PSS-SHA256", [key("server", 1024), key("intermediate", 1024), key("root", 1536)]);
+  assert.equal(authenticationOf(several).value, "Deprecated keys: RSA 1024 (Server, Intermediate), RSA 1536 (Root)");
+  // A CA key only: the handshake signature itself is not the reason.
+  const ca = record("RSA-PSS-SHA256", [key("server", 2048), key("intermediate", 1024), key("root", 2048)]);
+  assert.equal(authenticationOf(ca).value, "Deprecated key: RSA 1024 (Intermediate)");
+  assert.equal(signatureFinding(ca), null);
+
+  // A red signature's reason follows.
+  const sha1 = record("RSA-PKCS1-SHA1", [key("server", 1024), key("root", 2048)], { ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256" });
+  assert.equal(authenticationOf(sha1).hint, `${WEAK}\nSHA-1 handshake signatures are deprecated by RFC 9155 (2021).`);
+  assert.equal(signatureFinding(sha1), `${WEAK}\nSHA-1 handshake signatures are deprecated by RFC 9155 (2021).`);
+
+  // RSA key transport: no handshake signature, but the key is still weak.
+  const transport = record(null, [key("server", 1024), key("root", 2048)], { ...TLS12, cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256" });
+  assert.equal(authenticationOf(transport).value, "Deprecated key: RSA 1024 (Server)");
+  assert.equal(signatureFinding(transport), null);
+
+  // An overridden certificate error comes first; 2048 bits is not weak.
+  assert.match(authenticationOf(record("RSA-PSS-SHA256", [key("server", 1024)], { isUntrusted: true })).value, /^Certificate error overridden/);
+  assert.equal(authenticationOf(record("RSA-PSS-SHA256", [key("server", 2048), key("root", 4096)])).level, "info");
 });
