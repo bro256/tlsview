@@ -94,7 +94,8 @@ test("authentication: certificate errors, RSA key transport, no TLS", () => {
 test("findings in the details", () => {
   const m = (info) => main({ ...TLS13, ...info });
   const rsaTransport = main({ ...TLS12, cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256" });
-  assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-P256-SHA256" })), "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.");
+  assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-P256-SHA256" })), "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.\n"
+    + "As an interim precaution, BSI recommends replacing elliptic curves with a 256-bit key length by curves of at least 384 bits.");
   assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-SHA1" })), "SHA-1 handshake signatures are deprecated by RFC 9155 (2021).");
   assert.equal(signatureFinding(m({ signatureSchemeName: "RSA-PKCS1-SHA1MD5" })),
     "The MD5 and SHA-1 signature of TLS 1.0 and 1.1, protocols deprecated by RFC 8996 (2021).");
@@ -123,11 +124,11 @@ test("every hover text is one or two full sentences", () => {
   const hints = [CONFIDENTIALITY_HINT, AUTHENTICATION_HINT];
   for (const info of infos) hints.push(confidentialityOf(main(info)).hint, authenticationOf(main(info)).hint);
   hints.push(confidentialityOf(main({ state: "insecure" }, "http://a.example/")).hint);
-  for (const hint of hints) {
-    assert.match(hint, /^[A-Z0-9].*\.$/, hint);
-    assert.ok(!hint.includes("\u2014"), hint);
-    const sentences = hint.split(/\.\s(?=[A-Z])/).length;
-    assert.ok(sentences <= 2, hint);
+  // Each line, one finding with its source, is one or two sentences.
+  for (const line of hints.flatMap((h) => h.split("\n"))) {
+    assert.match(line, /^[A-Z0-9].*\.$/, line);
+    assert.ok(!line.includes("\u2014"), line);
+    assert.ok(line.split(/\.\s(?=[A-Z])/).length <= 2, line);
   }
 });
 
@@ -153,6 +154,7 @@ test("authentication with the chain's keys: P-256 CA keys", () => {
   const allP256 = authenticationOf(chained("ECDSA-P256-SHA256", ["ec-p256", "ec-p256", "ec-p256"]));
   assert.deepEqual([allP256.level, allP256.value], ["warn", "Traditional: ECDSA P-256"]);
   assert.equal(allP256.hint, "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.\n"
+    + "As an interim precaution, BSI recommends replacing elliptic curves with a 256-bit key length by curves of at least 384 bits.\n"
     + "The chain also has a P-256 CA key (Intermediate, Root).");
 
   // A root added to this computer, such as an enterprise PKI: the same risk.
@@ -198,7 +200,8 @@ test("chain key rows", () => {
   // Each hover text follows the row: the key's strength (a P-256 CA key's
   // reason first), whether Firefox checked the signature, then the
   // certificate's names (all fixtures: subject "CN=x").
-  const CA_P256 = "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521, and some root programs have begun deprecating P-256 CA keys.";
+  const CA_P256 = "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521, and some root programs have begun deprecating P-256 CA keys.\n"
+    + "As an interim precaution, BSI recommends replacing elliptic curves with a 256-bit key length by curves of at least 384 bits.";
   assert.equal(rows[0].hint, "RSA 4096: estimated 152-bit classical security (NIST SP 800-56B); not quantum-safe.\nA root is trusted as stored: Firefox does not check the signature on it (RFC 5280, section 6.1).\nSubject CN: x\nIssuer CN: none");
   assert.equal(rows[1].hint, `${CA_P256}\nP-256: 128-bit classical security (NIST SP 800-57); not quantum-safe.\nSigned by the certificate above it; Firefox verified this signature.\nSubject CN: x\nIssuer CN: none`);
   assert.equal(rows[2].hint, "P-384: 192-bit classical security (NIST SP 800-57); not quantum-safe.\nSigned by the certificate above it; Firefox verified this signature.\nSubject CN: x\nIssuer CN: none");
@@ -243,7 +246,7 @@ test("chain hover texts are one or two full sentences", () => {
     // The certificate's names and its key's strength are labels, not sentences.
     const sentences = hint.split("\n").filter((line) => !/^(Subject CN|Issuer CN|RSA \d+|P-\d+|ML-DSA-\d+): /.test(line)).join(" ");
     assert.match(sentences, /^[A-Z0-9].*\.$/, hint);
-    assert.ok(sentences.split(/[.;]\s(?=[A-Z])/).length <= 3, hint);
+    assert.ok(sentences.split(/[.;]\s(?=[A-Z])/).length <= 4, hint);
   }
 });
 
@@ -374,7 +377,8 @@ test("authentication: RSA keys under 2048 bits", () => {
   // handshake: the reason stays on the chain row and in the summary.
   const delegated = record("ECDSA-P256-SHA256", [key("server", 1024), key("root", 2048)], { usedDelegatedCredentials: true });
   assert.equal(authenticationOf(delegated).value, "Deprecated key: RSA 1024 (Server)");
-  assert.equal(signatureFinding(delegated), "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.");
+  assert.equal(signatureFinding(delegated), "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.\n"
+    + "As an interim precaution, BSI recommends replacing elliptic curves with a 256-bit key length by curves of at least 384 bits.");
 
   // A red signature's reason follows.
   const sha1 = record("RSA-PKCS1-SHA1", [key("server", 1024), key("root", 2048)], { ...TLS12, cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256" });
