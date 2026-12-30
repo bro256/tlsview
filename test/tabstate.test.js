@@ -8,6 +8,7 @@ import {
   setupOf,
   setupKey,
   recordResponse,
+  httpVersionOf,
   topDocumentOrigin,
   isFromCurrentPage,
 } from "../lib/tabstate.js";
@@ -43,7 +44,7 @@ test("records the main frame with its signature", () => {
   assert.equal(s.pageOrigin, "https://example.com");
   assert.deepEqual(s.mainFrame, {
     ...setupOf(HYBRID), signatureSchemeName: "ECDSA-P256-SHA256",
-    hsts: null, usedEch: null, usedDelegatedCredentials: null, certificateTransparency: null, hstsHeader: null, certError: null, localRoot: null, chainKeys: null,
+    hsts: null, usedEch: null, usedDelegatedCredentials: null, certificateTransparency: null, hstsHeader: null, httpVersion: null, certError: null, localRoot: null, chainKeys: null,
   });
 });
 
@@ -190,3 +191,10 @@ test("isFromCurrentPage accepts everything before the page is known", () => {
     { type: "image", url: "https://x.example/i.png", documentUrl: "https://y.example/" }), true);
 });
 
+
+test("httpVersionOf: the version from Firefox's status line", () => {
+  assert.equal(httpVersionOf("HTTP/3.0 200 OK"), "3.0");
+  assert.equal(httpVersionOf("HTTP/2.0 304 Not Modified"), "2.0");
+  assert.equal(httpVersionOf("HTTP/1.1 200 "), "1.1");
+  for (const v of [undefined, null, "", "HTTP/2 200", "h3"]) assert.equal(httpVersionOf(v), null, String(v));
+});

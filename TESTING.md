@@ -129,7 +129,7 @@ The Network panel (F12 → Network) shows the protocol of each response in the *
 
 | Check | How | Expected |
 |---|---|---|
-| HTTP/3 | Open https://cloudflare.com/, then reload: Firefox may use HTTP/2 first and switch to HTTP/3 once the server advertises it. Check that the page's Protocol is `HTTP/3`. | The page's level and group as over HTTP/2, e.g. green `PQ` with X25519MLKEM768. Not `?`. |
+| HTTP/3 | Open https://cloudflare.com/, then reload: Firefox may use HTTP/2 first and switch to HTTP/3 once the server advertises it. Check that the page's Protocol is `HTTP/3`. | The page's level and group as over HTTP/2, e.g. green `PQ` with X25519MLKEM768. Not `?`. **HTTP:** `HTTP/3 (QUIC)`, the same as the Network panel; before the switch `HTTP/2`, its hover text ending with the Alt-Svc line. |
 | TLS 1.3 resumption | Open a TLS 1.3 site, close the tab, wait more than 115 seconds (`network.http.keep-alive.timeout`) so the connection closes, then open the site again in a new tab. Firefox resumes the session with a stored ticket. | Same level and group as the first visit. Firefox resumes TLS 1.3 only with a new key exchange (`psk_dhe_ke`), so a group is reported. |
 | TLS 1.2 resumption | As above, with https://tls-v1-2.badssl.com:1012/ | `1.2` icon. **Group** may show `not reported` on the resumed connection; **Forward secrecy** stays `Yes` (from the cipher suite). |
 | Responses from cache | Open a site, then open it again in a new tab without Ctrl+F5. | Setups show `from cache` counts with the same levels as on the first visit. |

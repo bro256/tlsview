@@ -28,8 +28,8 @@ const termsAndValues = (sections) => sections.map((s) => ({ ...s, rows: s.rows.m
 
 function tab(rows) {
   const s = newTabState();
-  for (const [type, url, info, fromCache = false, responseHeaders = []] of rows) {
-    recordResponse(s, { type, url, fromCache, responseHeaders }, info);
+  for (const [type, url, info, fromCache = false, responseHeaders = [], statusLine] of rows) {
+    recordResponse(s, { type, url, fromCache, responseHeaders, statusLine }, info);
   }
   return s;
 }
@@ -637,4 +637,23 @@ test("certificate transparency", () => {
   assert.equal(rows.find((r) => r.term === "Certificate").hint, undefined);
   assert.equal(ct({ certificateTransparencyStatus: "unknown" }), undefined);
   assert.equal(ct({}), undefined);
+});
+
+// The HTTP version, from Firefox's status line, after Protocol; not shown
+// when Firefox reports none or another form.
+test("HTTP version", () => {
+  const conn = (statusLine) => buildView(tab([["main_frame", "https://a.example/", TRAD13, false, [], statusLine]]), "https://a.example/")
+    .page.sections.find((x) => x.title === "Connection").rows;
+  const http = (statusLine) => {
+    const r = conn(statusLine).find((x) => x.term === "HTTP");
+    return r && [r.value, r.hint];
+  };
+  const ALT_SVC = "A site can offer HTTP/3 in an Alt-Svc header (RFC 7838) or a DNS HTTPS record (RFC 9460); Firefox may then use it for later connections.";
+  assert.deepEqual(http("HTTP/3.0 200 OK"), ["HTTP/3 (QUIC)",
+    "HTTP/3 over QUIC (RFC 9114), a transport on UDP (RFC 9000).\n"
+    + "QUIC carries the TLS 1.3 handshake itself and protects its packets with keys derived from it (RFC 9001)."]);
+  assert.deepEqual(http("HTTP/2.0 200 OK"), ["HTTP/2", `HTTP/2 over TLS on TCP (RFC 9113).\n${ALT_SVC}`]);
+  assert.deepEqual(http("HTTP/1.1 200 OK"), ["HTTP/1.1", `HTTP/1.1 over TLS on TCP (RFC 9112).\n${ALT_SVC}`]);
+  assert.deepEqual(conn("HTTP/3.0 200 OK").slice(0, 2).map((r) => r.term), ["Protocol", "HTTP"]);
+  for (const missing of [undefined, "", "HTTP/0.9 200 OK", "garbage"]) assert.equal(http(missing), undefined, String(missing));
 });

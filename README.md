@@ -64,6 +64,7 @@ The details describe the connection, without ratings. Hovering a value explains 
 | Section | Row | Shows |
 |---|---|---|
 | Connection | Protocol | TLS version |
+| | HTTP | HTTP version: `HTTP/3 (QUIC)`, `HTTP/2` or `HTTP/1.1` |
 | | Cipher suite | As reported by Firefox, e.g. `TLS_AES_128_GCM_SHA256` |
 | | Encryption | Record encryption, e.g. `AES-128-GCM` or `AES-128-CBC + HMAC-SHA1` |
 | | AEAD | `Yes` for GCM, CCM and ChaCha20-Poly1305; `No` for CBC |

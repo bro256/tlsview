@@ -50,6 +50,11 @@ Hovering a value explains it, one part per line: what it means and Firefox's own
 
 **Protocol.** The TLS version.
 
+**HTTP.** The HTTP version of the page's response, from the status line Firefox gives extensions (`HTTP/3.0 200 OK`): `HTTP/3 (QUIC)`, `HTTP/2`, `HTTP/1.1` or `HTTP/1.0`. Not rated, and not shown when Firefox reports no version.
+- HTTP/3 runs over QUIC (RFC 9114), a transport on UDP (RFC 9000). QUIC carries the TLS 1.3 handshake in its own frames and protects its packets with keys derived from it, instead of the TLS record layer (RFC 9001). Firefox reports the same security info for a QUIC connection as for TCP, so the other rows apply unchanged.
+- A site can offer HTTP/3 in an Alt-Svc header (RFC 7838) or a DNS HTTPS record (RFC 9460), so Firefox may use HTTP/2 on a first visit and HTTP/3 on later connections; the hover text of HTTP/2 and HTTP/1.1 says so.
+- A response from cache shows the version of the connection that originally fetched it.
+
 **Cipher suite.** As reported by Firefox, e.g. `TLS_AES_128_GCM_SHA256`. The hover text names its parts: in TLS 1.3 the AEAD and the HKDF hash only; in TLS 1.2 and earlier also the key exchange, the authentication and the key derivation (the PRF, built from HMAC).
 
 **Encryption.** Record encryption from the cipher suite: `AES-128-GCM`, `ChaCha20-Poly1305`, or for CBC suites the cipher and HMAC, e.g. `AES-128-CBC + HMAC-SHA1`.
@@ -183,5 +188,8 @@ TLS 1.0 is the lowest version Firefox can use. SSL 2.0 and SSL 3.0 cannot be ena
 | FFDHE groups | [RFC 7919](https://www.rfc-editor.org/rfc/rfc7919) |
 | HSTS | [RFC 6797](https://www.rfc-editor.org/rfc/rfc6797) |
 | ECH | [RFC 9849](https://www.rfc-editor.org/rfc/rfc9849) |
+| HTTP/3 and QUIC | [RFC 9114](https://www.rfc-editor.org/rfc/rfc9114), [RFC 9000](https://www.rfc-editor.org/rfc/rfc9000), [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001) |
+| HTTP/2, HTTP/1.1 | [RFC 9113](https://www.rfc-editor.org/rfc/rfc9113), [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112) |
+| Alternative services (Alt-Svc) | [RFC 7838](https://www.rfc-editor.org/rfc/rfc7838) |
 | DNS HTTPS records | [RFC 9460](https://www.rfc-editor.org/rfc/rfc9460) |
 | Extension API | [webRequest.getSecurityInfo()](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/webRequest/getSecurityInfo) |
