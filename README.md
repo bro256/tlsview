@@ -74,7 +74,7 @@ The details describe the connection, without ratings. Hovering a value explains 
 | Authentication | Signature scheme | IANA name of the handshake signature scheme, e.g. `ecdsa_secp384r1_sha384`; not the certificate's |
 | | Algorithm | Algorithm, key and hash of the handshake signature, e.g. `ECDSA, P-384, SHA-384` |
 | | Certificate | Firefox's verification result (TLSView does not verify certificates), with the root's name when it was added to this computer |
-| | Root, Intermediate, Server | The chain Firefox verified: each certificate's key and signature algorithm; the hover gives the key's strength, the names and the validity period |
+| | Root, Intermediate, Server | The chain Firefox verified: each certificate's key and signature algorithm; the hover gives the key's strength, its NIST transition status, the names and the validity period |
 | | CT | Certificate Transparency status of the server certificate, as Firefox reports it |
 | Extensions and headers | ECH | Whether Encrypted Client Hello was used |
 | | HSTS | Whether HSTS applies, from the header or what Firefox already knew |

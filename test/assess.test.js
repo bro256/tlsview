@@ -94,7 +94,7 @@ test("authentication: certificate errors, RSA key transport, no TLS", () => {
 test("findings in the details", () => {
   const m = (info) => main({ ...TLS13, ...info });
   const rsaTransport = main({ ...TLS12, cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256" });
-  assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-P256-SHA256" })), "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.\n"
+  assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-P256-SHA256" })), "NIST deprecates elliptic curves smaller than 384 bits, including P-256, and recommends migrating off them now.\n"
     + "As an interim precaution, BSI recommends replacing elliptic curves with a 256-bit key length by curves of at least 384 bits.");
   assert.equal(signatureFinding(m({ signatureSchemeName: "ECDSA-SHA1" })), "SHA-1 handshake signatures are deprecated by RFC 9155 (2021).");
   assert.equal(signatureFinding(m({ signatureSchemeName: "RSA-PKCS1-SHA1MD5" })),
@@ -153,7 +153,7 @@ test("authentication with the chain's keys: P-256 CA keys", () => {
   // A P-256 signature too: its reason first, then the chain's.
   const allP256 = authenticationOf(chained("ECDSA-P256-SHA256", ["ec-p256", "ec-p256", "ec-p256"]));
   assert.deepEqual([allP256.level, allP256.value], ["warn", "Traditional: ECDSA P-256"]);
-  assert.equal(allP256.hint, "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.\n"
+  assert.equal(allP256.hint, "NIST deprecates elliptic curves smaller than 384 bits, including P-256, and recommends migrating off them now.\n"
     + "As an interim precaution, BSI recommends replacing elliptic curves with a 256-bit key length by curves of at least 384 bits.\n"
     + "The chain also has a P-256 CA key (Intermediate, Root).");
 
@@ -200,11 +200,11 @@ test("chain key rows", () => {
   // Each hover text follows the row: the key's strength (a P-256 CA key's
   // reason first), whether Firefox checked the signature, then the
   // certificate's names (all fixtures: subject "CN=x").
-  const CA_P256 = "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521, and some root programs have begun deprecating P-256 CA keys.\n"
+  const CA_P256 = "NIST deprecates elliptic curves smaller than 384 bits, including P-256, and some root programs have begun deprecating P-256 CA keys.\n"
     + "As an interim precaution, BSI recommends replacing elliptic curves with a 256-bit key length by curves of at least 384 bits.";
-  assert.equal(rows[0].hint, "RSA 4096: estimated 152-bit classical security (NIST SP 800-56B); not quantum-safe.\nA root is trusted as stored: Firefox does not check the signature on it (RFC 5280, section 6.1).\nSubject CN: x\nIssuer CN: none");
-  assert.equal(rows[1].hint, `${CA_P256}\nP-256: 128-bit classical security (NIST SP 800-57); not quantum-safe.\nSigned by the certificate above it; Firefox verified this signature.\nSubject CN: x\nIssuer CN: none`);
-  assert.equal(rows[2].hint, "P-384: 192-bit classical security (NIST SP 800-57); not quantum-safe.\nSigned by the certificate above it; Firefox verified this signature.\nSubject CN: x\nIssuer CN: none");
+  assert.equal(rows[0].hint, "RSA 4096: estimated 152-bit classical security (NIST SP 800-56B); not quantum-safe.\nNIST signing: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; disallowed from January 1, 2033.\nNIST verifying: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; legacy use from January 1, 2033.\nA root is trusted as stored: Firefox does not check the signature on it (RFC 5280, section 6.1).\nSubject CN: x\nIssuer CN: none");
+  assert.equal(rows[1].hint, `${CA_P256}\nP-256: 128-bit classical security (NIST SP 800-57); not quantum-safe.\nNIST signing: deprecated through December 31, 2027; disallowed from January 1, 2028.\nNIST verifying: deprecated through December 31, 2027; legacy use from January 1, 2028.\nSigned by the certificate above it; Firefox verified this signature.\nSubject CN: x\nIssuer CN: none`);
+  assert.equal(rows[2].hint, "P-384: 192-bit classical security (NIST SP 800-57); not quantum-safe.\nNIST signing: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; disallowed from January 1, 2033.\nNIST verifying: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; legacy use from January 1, 2033.\nSigned by the certificate above it; Firefox verified this signature.\nSubject CN: x\nIssuer CN: none");
   assert.ok(rows.every((r) => !("tag" in r)));
   const selfIssued = chainKeyRows({ chainKeys: [
     { role: "server", key: { type: "ec", curve: "P-384" }, signature: "ecdsa-with-SHA256", subjectName: null, issuerName: "R11", selfIssued: false, builtInRoot: false },
@@ -244,7 +244,7 @@ test("chain hover texts are one or two full sentences", () => {
   ];
   for (const hint of hints) {
     // The certificate's names and its key's strength are labels, not sentences.
-    const sentences = hint.split("\n").filter((line) => !/^(Subject CN|Issuer CN|RSA \d+|P-\d+|ML-DSA-\d+): /.test(line)).join(" ");
+    const sentences = hint.split("\n").filter((line) => !/^(Subject CN|Issuer CN|RSA \d+|P-\d+|ML-DSA-\d+|NIST( \w+)*): /.test(line)).join(" ");
     assert.match(sentences, /^[A-Z0-9].*\.$/, hint);
     assert.ok(sentences.split(/[.;]\s(?=[A-Z])/).length <= 4, hint);
   }
@@ -269,7 +269,7 @@ test("ECDSA curve: from the scheme in TLS 1.3, from the server key in TLS 1.2", 
   assert.equal(signatureFinding(tls12("ECDSA-P256-SHA256", ["ec-p384", "rsa-4096"])), null);
   // A P-256 key signing with SHA-384.
   assert.deepEqual(a(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])), ["warn", "Traditional: ECDSA P-256"]);
-  assert.match(signatureFinding(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])), /^NSA's post-quantum advisory/);
+  assert.match(signatureFinding(tls12("ECDSA-P384-SHA384", ["ec-p256", "rsa-4096"])), /^NIST deprecates elliptic curves smaller than 384 bits/);
 });
 
 // Record encryption is rated only in TLS 1.2. CBC is MAC-then-encrypt in
@@ -325,6 +325,8 @@ test("validity period on hover and in the report row", () => {
   ];
   const [root, server] = chainKeyRows(record, Date.parse("2026-12-17T12:00:00Z"));
   assert.equal(server.hint, "P-384: 192-bit classical security (NIST SP 800-57); not quantum-safe.\n"
+    + "NIST signing: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; disallowed from January 1, 2033.\n"
+    + "NIST verifying: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; legacy use from January 1, 2033.\n"
     + "Signed by the certificate above it; Firefox verified this signature.\n"
     + "Subject CN: a.example\nIssuer CN: CA\n"
     + "Valid: 2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)");
@@ -350,7 +352,7 @@ test("certificate key strength lines", async () => {
 // RSA keys of 1024 to 2047 bits, which Firefox accepts only under a root
 // added to this computer: red, wherever they are in the chain.
 test("authentication: RSA keys under 2048 bits", () => {
-  const WEAK = "RSA keys under 2048 bits have less than 112-bit security: NIST disallows them for signing and allows verifying only as legacy use (NIST Crypto Transitions). Firefox accepts them only under a root added to this computer.";
+  const WEAK = "RSA keys under 2048 bits have less than 112-bit security, and NIST disallows them for signing. Firefox accepts them only under a root added to this computer.";
   const key = (role, bits) => ({ role, key: { type: "rsa", bits }, signature: "sha256WithRSAEncryption", subjectName: role, issuerName: null, selfIssued: false, builtInRoot: false, validity: null });
   const record = (signatureSchemeName, chainKeys, info = {}) => {
     const m = main({ ...TLS13, keaGroupName: "x25519", signatureSchemeName, ...info });
@@ -377,7 +379,7 @@ test("authentication: RSA keys under 2048 bits", () => {
   // handshake: the reason stays on the chain row and in the summary.
   const delegated = record("ECDSA-P256-SHA256", [key("server", 1024), key("root", 2048)], { usedDelegatedCredentials: true });
   assert.equal(authenticationOf(delegated).value, "Disallowed key: RSA 1024 (Server)");
-  assert.equal(signatureFinding(delegated), "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.\n"
+  assert.equal(signatureFinding(delegated), "NIST deprecates elliptic curves smaller than 384 bits, including P-256, and recommends migrating off them now.\n"
     + "As an interim precaution, BSI recommends replacing elliptic curves with a 256-bit key length by curves of at least 384 bits.");
 
   // A red signature's reason follows.

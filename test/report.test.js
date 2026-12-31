@@ -40,7 +40,7 @@ test("report of a page with a lower-level response", () => {
     "  Confidentiality: \u2713 Post-quantum: ML-KEM hybrid",
     "    Traditional + ML-KEM (FIPS 203). Secure as long as either part is unbroken (RFC 9954).",
     "  Authentication: ! Traditional: ECDSA P-256",
-    "    NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.",
+    "    NIST deprecates elliptic curves smaller than 384 bits, including P-256, and recommends migrating off them now.",
     "    As an interim precaution, BSI recommends replacing elliptic curves with a 256-bit key length by curves of at least 384 bits.",
     "  Connection",
     "    Protocol: TLS 1.3",

@@ -377,7 +377,8 @@ test("signature algorithm: value and hover text", () => {
   assert.deepEqual(alg({ ...TRAD13, signatureSchemeName: "ECDSA-P384-SHA384" }), {
     value: "ECDSA, P-384, SHA-384",
     hint: "ECDSA (FIPS 186-5) with SHA-384; in TLS 1.3 this scheme also requires a P-384 key.\n"
-      + "P-384: 192-bit classical security (NIST SP 800-57); not quantum-safe.",
+      + "P-384: 192-bit classical security (NIST SP 800-57); not quantum-safe.\n"      + "NIST signing: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; disallowed from January 1, 2033.\n"
+      + "NIST verifying: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; legacy use from January 1, 2033.",
   });
   // TLS 1.2: the scheme names only the hash; the curve is the server key's.
   const tls12 = alg({ ...TLS12, signatureSchemeName: "ECDSA-P256-SHA256", ...server({ type: "ec", curve: "P-384" }) });
@@ -385,12 +386,18 @@ test("signature algorithm: value and hover text", () => {
   assert.match(tls12.hint, /^ECDSA \(FIPS 186-5\) with SHA-256; before TLS 1\.3 the scheme names only the hash, and the curve is the server key's\.\nP-384: 192-bit/);
   assert.deepEqual(alg({ ...TLS12, signatureSchemeName: "ECDSA-P256-SHA256" }).value, "ECDSA, SHA-256");
   assert.equal(alg({ ...TLS12, signatureSchemeName: "ECDSA-SHA1", ...server({ type: "ec", curve: "P-256" }) }).value, "ECDSA, P-256, SHA-1");
+  // NIST's statuses for the key, then for SHA-1 (Crypto Transitions).
+  assert.match(alg({ ...TLS12, signatureSchemeName: "ECDSA-SHA1", ...server({ type: "ec", curve: "P-256" }) }).hint,
+    /\nNIST signing: deprecated through December 31, 2027; disallowed from January 1, 2028\.\nNIST verifying: deprecated through December 31, 2027; legacy use from January 1, 2028\.\nNIST SHA-1 signing: disallowed\.\nNIST SHA-1 verifying: legacy use\.$/);
+  assert.match(alg({ ...TLS12, signatureSchemeName: "RSA-PKCS1-SHA1", ...server({ type: "rsa", bits: 1024 }) }).hint,
+    /\nNIST signing: disallowed\.\nNIST verifying: legacy use, only when the modulus is at least 1024 bits and a multiple of 256\.\nNIST SHA-1 signing: disallowed\.\nNIST SHA-1 verifying: legacy use\.$/);
 
   assert.deepEqual(alg({ ...TRAD13, signatureSchemeName: "RSA-PSS-SHA256", ...server({ type: "rsa", bits: 2048 }) }), {
     value: "RSASSA-PSS, RSA 2048, SHA-256",
     hint: "RSASSA-PSS (RFC 8017) with SHA-256, MGF1 with SHA-256, and a 32-byte salt.\n"
       + 'In "rsae", the server key is a plain RSA key (rsaEncryption); "pss" schemes, which Firefox does not offer, need an RSASSA-PSS key.\n'
-      + "RSA 2048: estimated 112-bit classical security (NIST SP 800-56B); not quantum-safe.",
+      + "RSA 2048: estimated 112-bit classical security (NIST SP 800-56B); not quantum-safe.\n"      + "NIST signing: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; disallowed from January 1, 2033.\n"
+      + "NIST verifying: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; legacy use from January 1, 2033.",
   });
   assert.match(alg({ ...TRAD13, signatureSchemeName: "RSA-PSS-SHA512", ...server({ type: "rsa", bits: 4096 }) }).hint,
     /and a 64-byte salt\.\n.*\nRSA 4096: estimated 152-bit classical security/);
@@ -401,16 +408,17 @@ test("signature algorithm: value and hover text", () => {
   assert.deepEqual(alg({ ...TLS12, signatureSchemeName: "RSA-PKCS1-SHA256", ...server({ type: "rsa", bits: 3072 }) }), {
     value: "RSASSA-PKCS1-v1_5, RSA 3072, SHA-256",
     hint: "RSASSA-PKCS1-v1_5 (RFC 8017) with SHA-256. TLS 1.3 allows it only in certificates, not in the handshake.\n"
-      + "RSA 3072: estimated 128-bit classical security (NIST SP 800-56B); not quantum-safe.",
+      + "RSA 3072: estimated 128-bit classical security (NIST SP 800-56B); not quantum-safe.\n"      + "NIST signing: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; disallowed from January 1, 2033.\n"
+      + "NIST verifying: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; legacy use from January 1, 2033.",
   });
   assert.equal(alg({ ...TLS12, signatureSchemeName: "RSA-PKCS1-SHA1" }).value, "RSASSA-PKCS1-v1_5, SHA-1");
   assert.match(alg({ ...TLS12, protocolVersion: "TLSv1", signatureSchemeName: "RSA-PKCS1-SHA1MD5" }).hint,
     /^The RSA signature of TLS 1\.0 and 1\.1: PKCS #1 v1\.5 over the concatenated MD5 and SHA-1 hashes, without a DigestInfo \(RFC 4346\)\.$/);
 
   assert.deepEqual(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-65" }),
-    { value: "ML-DSA-65", hint: "ML-DSA-65: NIST security category 3 (FIPS 204).\n1952-byte public key, 3309-byte signature." });
-  assert.match(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-44" }).hint, /category 2 \(FIPS 204\)\.\n1312-byte public key, 2420-byte signature\.$/);
-  assert.match(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-87" }).hint, /category 5 \(FIPS 204\)\.\n2592-byte public key, 4627-byte signature\.$/);
+    { value: "ML-DSA-65", hint: "ML-DSA-65: NIST security category 3 (FIPS 204).\n1952-byte public key, 3309-byte signature.\nNIST: acceptable for all uses." });
+  assert.match(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-44" }).hint, /category 2 \(FIPS 204\)\.\n1312-byte public key, 2420-byte signature\.\nNIST: acceptable for all uses\.$/);
+  assert.match(alg({ ...TRAD13, signatureSchemeName: "ML-DSA-87" }).hint, /category 5 \(FIPS 204\)\.\n2592-byte public key, 4627-byte signature\.\nNIST: acceptable for all uses\.$/);
 
   assert.equal(alg({ ...TRAD13, signatureSchemeName: "unknown signature" }), null);
   assert.equal(alg({ ...TRAD13, signatureSchemeName: null }), null);

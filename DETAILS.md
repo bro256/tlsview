@@ -4,6 +4,7 @@ How TLSView rates a connection and what each row of the popup shows, with source
 
 - [Ratings](#ratings)
 - [Details, row by row](#details-row-by-row)
+- [NIST transition status](#nist-transition-status)
 - [Key exchange groups and names](#key-exchange-groups-and-names)
 - [Optional Firefox settings](#optional-firefox-settings)
 - [References](#references)
@@ -84,7 +85,7 @@ Hovering a value explains it, one part per line: what it means and Firefox's own
 - In TLS 1.3 an ECDSA scheme also fixes the curve (`ecdsa_secp256r1_sha256` means P-256). In TLS 1.2 it names only the hash: the same EC key can sign with SHA-256, SHA-384 or SHA-512, so `ecdsa_secp256r1_sha256` can come from a P-384 key. TLSView then takes the curve from the server key, and says `Traditional: ECDSA` when that is not known.
 - With a delegated credential (RFC 9345, TLS 1.3 only, on by default in Firefox), the hover text says the handshake was signed with the credential's short-lived key, which the certificate's key signed, so the scheme describes that key, not the **Server** key. Firefox accepts no RSA delegated credential.
 
-**Algorithm.** Algorithm, key and hash of the handshake signature, e.g. `ECDSA, P-384, SHA-384`, `RSASSA-PSS, RSA 2048, SHA-256` or `ML-DSA-65`. The key comes from the scheme for ECDSA in TLS 1.3, otherwise from the server's certificate when Firefox reports it. The hover text gives the standard (FIPS 186-5, RFC 8017, FIPS 204), the RSA-PSS parameters (MGF1 and a salt as long as the hash, RFC 9846), and the security: the strength against classical computers for ECDSA and RSA (NIST SP 800-57 Part 1, NIST SP 800-56B Rev. 2), the NIST security category and sizes for ML-DSA. Firefox offers no `rsa_pss_pss` scheme, so its RSA-PSS signatures always use a plain RSA key (`rsae`).
+**Algorithm.** Algorithm, key and hash of the handshake signature, e.g. `ECDSA, P-384, SHA-384`, `RSASSA-PSS, RSA 2048, SHA-256` or `ML-DSA-65`. The key comes from the scheme for ECDSA in TLS 1.3, otherwise from the server's certificate when Firefox reports it. The hover text gives the standard (FIPS 186-5, RFC 8017, FIPS 204), the RSA-PSS parameters (MGF1 and a salt as long as the hash, RFC 9846), and the security: the strength against classical computers for ECDSA and RSA (NIST SP 800-57 Part 1, NIST SP 800-56B Rev. 2), the NIST security category and sizes for ML-DSA. Then the key's [NIST transition status](#nist-transition-status), and for a SHA-1 signature also SHA-1's: `NIST SHA-1 signing: disallowed.` and `NIST SHA-1 verifying: legacy use.` Firefox offers no `rsa_pss_pss` scheme, so its RSA-PSS signatures always use a plain RSA key (`rsae`).
 
 **Certificate.** Firefox's verification result, not TLSView's: `Verified by Firefox`, or the error that was overridden with an exception (not trusted, not valid for this host name, expired or not yet valid). When the chain ends in a root added to this computer rather than one built into Firefox, the root's common name is added, e.g. `Verified by Firefox, through a root added to this computer: Contoso Root CA`.
 
@@ -93,9 +94,10 @@ Hovering a value explains it, one part per line: what it means and Firefox's own
 - The hover text, in this order:
   1. for a P-256 CA key or an RSA key under 2048 bits, the reason it changes **Authentication**;
   2. the key's classical security strength, e.g. `RSA 2048: estimated 112-bit classical security (NIST SP 800-56B)` or `P-384: 192-bit classical security (NIST SP 800-57)`, or its NIST security category for ML-DSA (FIPS 204);
-  3. whether Firefox checked the certificate's signature. The root's is shown too, but Firefox does not check it: a root is a trust anchor, trusted as stored (RFC 5280, section 6.1), so a root signed with SHA-1 is not a weakness;
-  4. the subject and issuer common names, e.g. `Subject CN: R11`, `Issuer CN: ISRG Root X1`; a root whose issuer is its own subject is marked `self-issued` (RFC 5280, section 3.2);
-  5. the validity period (notBefore to notAfter, RFC 5280, section 4.1.2.5) in UTC, as Firefox reports it, with the time left in whole days when the popup opens, e.g. `Valid: 2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)`. The copied report gives it after each certificate.
+  3. its [NIST transition status](#nist-transition-status), e.g. `NIST signing: deprecated through December 31, 2027; disallowed from January 1, 2028.`;
+  4. whether Firefox checked the certificate's signature. The root's is shown too, but Firefox does not check it: a root is a trust anchor, trusted as stored (RFC 5280, section 6.1), so a root signed with SHA-1 is not a weakness;
+  5. the subject and issuer common names, e.g. `Subject CN: R11`, `Issuer CN: ISRG Root X1`; a root whose issuer is its own subject is marked `self-issued` (RFC 5280, section 3.2);
+  6. the validity period (notBefore to notAfter, RFC 5280, section 4.1.2.5) in UTC, as Firefox reports it, with the time left in whole days when the popup opens, e.g. `Valid: 2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)`. The copied report gives it after each certificate.
 
 **CT.** Certificate Transparency (RFC 6962) for the server certificate, as Firefox reports it. Shown after the chain and not indented, so it stays visible when there is no chain; not shown when Firefox reports no status. Firefox checks no SCTs for intermediates or roots.
 - `Compliant`: the certificate came with signed timestamps (SCTs) from enough distinct logs and at least two log operators.
@@ -112,6 +114,20 @@ Hovering a value explains it, one part per line: what it means and Firefox's own
 - Firefox ignores the header after an overridden certificate error and for a host that is an IP address (RFC 6797, sections 8.1 and 8.1.1), and the row says so.
 - `max-age=0` removes the host's HSTS state even when it is preloaded, though a parent domain's `includeSubDomains` can still cover it.
 - The hover text gives the header as sent and what it does: for its duration, Firefox loads the host only over HTTPS and allows no certificate exceptions (RFC 6797, section 8.4). `preload` only asks to join browsers' preload lists.
+
+## NIST transition status
+
+Signature keys show NIST's status for their use, worded and dated as on NIST's [Crypto Transitions](https://csrc.nist.gov/projects/crypto-transitions/timelines) page (last updated December 30, 2026), which supersedes SP 800-131A and NIST IR 8547. *Signing* is what the key's owner does; *verifying* is what Firefox does with a signature. NIST's statuses: *acceptable* ("approved for use in the stated manner"), *deprecated* ("May still be used in the specified manner but may present some level of security risk"), *disallowed* ("No longer allowed for the stated purpose") and *legacy use* (allowed only for "processing information that is already protected, such as decrypting data, verifying signatures or recomputing keys").
+
+| Key | Signing | Verifying |
+|---|---|---|
+| EC P-256 | deprecated through December 31, 2027; disallowed from January 1, 2028 | deprecated through December 31, 2027; legacy use from January 1, 2028 |
+| EC P-384, EC P-521, RSA 2048 bits or more | acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; disallowed from January 1, 2033 | acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; legacy use from January 1, 2033 |
+| RSA under 2048 bits | disallowed | legacy use, "Only when 1024 ≤ len(n) and len(n) is a multiple of 256." |
+| ML-DSA | acceptable for all uses | acceptable for all uses |
+| SHA-1 in signatures | disallowed | legacy use |
+
+NIST notes that after signature generation with a quantum-vulnerable algorithm is disallowed, "the algorithm can still be one component of a dual signature, as long as at least one other component algorithm is approved for signature generation." NIST's statuses are US federal guidance. The lines are fixed text, not computed from the date: a release updates them when NIST changes its timeline.
 
 ## Key exchange groups and names
 
