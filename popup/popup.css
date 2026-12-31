@@ -259,27 +259,41 @@ footer {
   background: var(--bg-soft);
 }
 
-/* The "i" after a value: opens its explanation. */
+/* The "i" after a value: opens its explanation. The "i" is drawn, not a
+   font glyph, so it is centred and sharp with any font: inside the 12 px
+   ring, a 2 px dot and a 2 px by 5 px stem, centred both ways. The ring's
+   centre is 5 px above the baseline, level with the middle of a
+   parenthesis. */
 .ci {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  display: inline-block;
   width: 14px;
   height: 14px;
   margin-left: 6px;
   padding: 0;
-  vertical-align: 1px;
-  border: 1px solid var(--muted);
+  vertical-align: -2px;
+  border: 1px solid currentColor;
   border-radius: 50%;
   appearance: none;
   background: transparent;
   color: var(--muted);
-  font: italic 600 9.5px/1 Georgia, "Times New Roman", serif;
   opacity: 0.8;
   cursor: pointer;
 }
+.ci::before, .ci::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  width: 2px;
+  background: currentColor;
+}
+.ci::before { top: 2px; height: 2px; }
+.ci::after { top: 5px; height: 5px; }
+/* A round dot only where it has enough pixels; at 1x it would blur. */
+@media (min-resolution: 2dppx) {
+  .ci::before { border-radius: 50%; }
+}
 .ci:hover, .ci:focus-visible, .ci[aria-expanded="true"] {
-  border-color: var(--note-line);
   color: var(--note-line);
   opacity: 1;
 }

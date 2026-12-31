@@ -115,7 +115,7 @@ function infoButton(key, label, blocks) {
       ...renderItems(block.items),
     ])));
   const button = el("button", {
-    type: "button", className: "ci", text: "i", "data-info": key,
+    type: "button", className: "ci", "data-info": key,
     "aria-label": `About ${label}`, "aria-expanded": "false", "aria-controls": id,
   });
   button.addEventListener("click", () => {
@@ -175,25 +175,29 @@ function closeInfo() {
   current = null;
 }
 
-// Under the button, or above it if there is more room there; a taller
-// explanation scrolls inside. Kept inside the popup window, left of its
-// scrollbar.
+// Under the button's row, or above it if there is more room there, across
+// the 2 px gap to the next row, so the row stays whole and no part of a
+// neighbouring row shows; a taller explanation scrolls inside. Kept inside
+// the popup window, left of its scrollbar.
+const GAP = 2;
+const MARGIN = 8;
 function placeInfo() {
   if (!current) return;
   const { button, pop } = current;
   const { clientWidth, clientHeight } = document.documentElement;
   const b = button.getBoundingClientRect();
-  const width = Math.min(420, clientWidth - 16);
+  const row = button.closest("dd, .assess-row").getBoundingClientRect();
+  const width = Math.min(420, clientWidth - 2 * MARGIN);
   pop.style.width = `${width}px`;
-  pop.style.left = `${Math.max(8, Math.min(b.right + 8 - width, clientWidth - width - 8))}px`;
+  pop.style.left = `${Math.max(MARGIN, Math.min(b.right + MARGIN - width, clientWidth - width - MARGIN))}px`;
   pop.style.maxHeight = "";
   const height = pop.offsetHeight;
-  const below = clientHeight - b.bottom - 14;
-  const above = b.top - 14;
+  const below = clientHeight - row.bottom - GAP - MARGIN;
+  const above = row.top - GAP - MARGIN;
   const under = height <= below || below >= above;
   const room = Math.max(60, under ? below : above);
   if (height > room) pop.style.maxHeight = `${room}px`;
-  pop.style.top = `${under ? b.bottom + 6 : b.top - 6 - Math.min(height, room)}px`;
+  pop.style.top = `${under ? row.bottom + GAP : row.top - GAP - Math.min(height, room)}px`;
 }
 
 document.addEventListener("pointerdown", (e) => {
