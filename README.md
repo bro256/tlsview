@@ -69,7 +69,7 @@ The details describe the connection, without ratings. Hovering a value explains 
 | | Encryption | Record encryption, e.g. `AES-128-GCM` or `AES-128-CBC + HMAC-SHA1` |
 | | AEAD | `Yes` for GCM, CCM and ChaCha20-Poly1305; `No` for CBC |
 | Key exchange | Group | IANA group name, e.g. `X25519MLKEM768` |
-| | Components or Algorithm | The parts, e.g. `X25519 + ML-KEM-768`; the hover gives each part's security, specification and key share sizes |
+| | Components or Algorithm | The parts, e.g. `X25519 + ML-KEM-768`; the hover gives each part's security, NIST transition status, specification and key share sizes |
 | | Forward secrecy | `Yes` for an ephemeral key exchange, `No` for RSA key transport |
 | Authentication | Signature scheme | IANA name of the handshake signature scheme, e.g. `ecdsa_secp384r1_sha384`; not the certificate's |
 | | Algorithm | Algorithm, key and hash of the handshake signature, e.g. `ECDSA, P-384, SHA-384` |

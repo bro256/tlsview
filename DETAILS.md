@@ -64,12 +64,13 @@ Hovering a value explains it, one part per line: what it means and Firefox's own
 
 ### Key exchange
 
-**Group.** IANA group name, with Firefox's name in the hover text and the report if different; `None: RSA key transport uses no group` for `TLS_RSA_WITH_*` cipher suites.
+**Group.** IANA group name, with Firefox's name in the hover text and the report if different; `None: RSA key transport uses no group` for `TLS_RSA_WITH_*` cipher suites, its hover text with NIST's status for that key exchange (see [NIST transition status](#nist-transition-status)).
 
 **Components or Algorithm.** **Components** for a PQ/T hybrid, e.g. `X25519 + ML-KEM-768`; **Algorithm** otherwise, e.g. `ECDHE, X25519` or `ML-KEM-1024`. The hover text gives:
 - the mechanism of each part: key agreement or key encapsulation;
 - its security: the NIST security category for ML-KEM (FIPS 203); the security strength against classical computers for ECDHE and DHE, from NIST SP 800-57 Part 1, or RFC 7748 for X25519;
 - the specification: for ECDHE, RFC 9846 in TLS 1.3, which obsoletes RFC 8422, the specification for TLS 1.2 and earlier (IANA still lists RFC 8422);
+- the [NIST transition status](#nist-transition-status) of each part NIST's tables cover;
 - the sizes of the key shares and the shared secret, with the parts in the order they are sent and combined (RFC 10024).
 
 **Forward secrecy.**
@@ -126,6 +127,17 @@ Signature keys show NIST's status for their use, worded and dated as on NIST's [
 | RSA under 2048 bits | disallowed | legacy use, "Only when 1024 ≤ len(n) and len(n) is a multiple of 256." |
 | ML-DSA | acceptable for all uses | acceptable for all uses |
 | SHA-1 in signatures | disallowed | legacy use |
+
+Key exchange shows NIST's status for *new key establishment*, the only use that applies to TLS: its keys are ephemeral and never recomputed.
+
+| Key exchange | New key establishment |
+|---|---|
+| ECDHE on P-256 | deprecated through December 31, 2027; disallowed from January 1, 2028 |
+| ECDHE on P-384 or P-521, DHE with ffdhe2048 or ffdhe3072 | acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; disallowed from January 1, 2033 |
+| ML-KEM, alone or in a hybrid | acceptable for all uses |
+| RSA key transport (`TLS_RSA_WITH_*`) | disallowed, as RSA key establishment not conforming to SP 800-56B: NIST names PKCS #1 v1.5 key transport, which TLS uses, as the common case |
+
+For a component whose new key establishment is disallowed, NIST adds that "the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme"; the SecP256r1MLKEM768 hover text says so. X25519 and a DHE group with a custom prime get no line: NIST's tables do not name X25519, and a custom prime may or may not be a safe-prime group.
 
 NIST notes that after signature generation with a quantum-vulnerable algorithm is disallowed, "the algorithm can still be one component of a dual signature, as long as at least one other component algorithm is approved for signature generation." NIST's statuses are US federal guidance. The lines are fixed text, not computed from the date: a release updates them when NIST changes its timeline.
 

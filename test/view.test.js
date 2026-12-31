@@ -491,6 +491,7 @@ test("key exchange components: hover text", () => {
     "PQ/T hybrid: X25519 key agreement + ML-KEM-768 key encapsulation (RFC 10024).",
     "ML-KEM-768: NIST security category 3 (FIPS 203).",
     "X25519: about 128-bit classical security (RFC 7748); not quantum-safe.",
+    "NIST: ML-KEM is acceptable for all uses.",
     "Client share: 1184-byte ML-KEM-768 encapsulation key + 32-byte X25519 public key = 1216 bytes.",
     "Server share: 1088-byte ML-KEM-768 ciphertext + 32-byte X25519 public key = 1120 bytes.",
     "Shared secret: 32-byte ML-KEM-768 secret + 32-byte X25519 secret = 64 bytes.",
@@ -508,10 +509,24 @@ test("key exchange components: hover text", () => {
     "Shared secret: 48-byte P-384 secret + 32-byte ML-KEM-1024 secret = 80 bytes.",
   ]);
   assert.match(hint("secp384r1mlkem1024"), /\nML-KEM-1024: NIST security category 5 \(FIPS 203\)\.\nP-384: 192-bit classical security \(NIST SP 800-57\); not quantum-safe\.\n/);
+  // NIST: ML-KEM acceptable; the traditional part's status; for P-256, NIST's
+  // condition for hybrids once ECDH on P-256 is disallowed. X25519 is not in
+  // NIST's tables.
+  assert.deepEqual(lines("secp256r1mlkem768").filter((l) => l.startsWith("NIST")), [
+    "NIST: ML-KEM is acceptable for all uses.",
+    "NIST new key establishment: deprecated through December 31, 2027; disallowed from January 1, 2028.",
+    "NIST: once disallowed, ECDH on P-256 can still be one input to an approved hybrid with ML-KEM, if another input comes from an approved scheme.",
+  ]);
+  assert.deepEqual(lines("secp384r1mlkem1024").filter((l) => l.startsWith("NIST")), [
+    "NIST: ML-KEM is acceptable for all uses.",
+    "NIST new key establishment: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; disallowed from January 1, 2033.",
+  ]);
+  assert.deepEqual(lines("mlkem768x25519").filter((l) => l.startsWith("NIST")), ["NIST: ML-KEM is acceptable for all uses."]);
 
   assert.equal(hint("mlkem1024"), [
     "Post-quantum only: ML-KEM-1024 key encapsulation (draft-ietf-tls-mlkem, approved, not yet an RFC).",
     "ML-KEM-1024: NIST security category 5 (FIPS 203).",
+    "NIST: ML-KEM is acceptable for all uses.",
     "Client share: 1568-byte ML-KEM-1024 encapsulation key.",
     "Server share: 1568-byte ML-KEM-1024 ciphertext.",
     "Shared secret: 32-byte ML-KEM-1024 secret.",
@@ -522,12 +537,13 @@ test("key exchange components: hover text", () => {
     "X25519: about 128-bit classical security (RFC 7748); not quantum-safe.",
     "Public keys: 32 bytes each side.",
   ].join("\n"));
-  assert.match(hint("P256", "TLSv1.2"), /\nP-256: 128-bit classical security \(NIST SP 800-57\); not quantum-safe\.\nPublic keys: 65 bytes each side \(uncompressed\)\.$/);
-  assert.match(hint("P521", "TLSv1.2"), /\nP-521: 256-bit classical security .*\nPublic keys: 133 bytes each side \(uncompressed\)\.$/);
+  assert.match(hint("P256", "TLSv1.2"), /\nP-256: 128-bit classical security \(NIST SP 800-57\); not quantum-safe\.\nNIST new key establishment: deprecated through December 31, 2027; disallowed from January 1, 2028\.\nPublic keys: 65 bytes each side \(uncompressed\)\.$/);
+  assert.match(hint("P521", "TLSv1.2"), /\nP-521: 256-bit classical security .*\nNIST new key establishment: acceptable through December 31, 2028; .*\nPublic keys: 133 bytes each side \(uncompressed\)\.$/);
   // Finite-field public values are padded in TLS 1.3 only: no size given.
   assert.equal(hint("FF 3072", "TLSv1.2"), [
     "Traditional: DHE key agreement (RFC 7919).",
     "FFDHE-3072: 128-bit classical security (NIST SP 800-57); not quantum-safe.",
+    "NIST new key establishment: acceptable through December 31, 2028; deprecated from January 1, 2029 through December 31, 2032; disallowed from January 1, 2033.",
   ].join("\n"));
   assert.match(hint("FF 2048", "TLSv1.2"), /\nFFDHE-2048: 112-bit classical security/);
   assert.equal(hint("custom", "TLSv1.2"),
@@ -540,6 +556,7 @@ test("key exchange components: hover text", () => {
 });
 
 // Hover texts stay short: at most 140 characters per line, each a sentence.
+// NIST's status lines keep NIST's own wording and dates: at most 160.
 test("hover texts: short sentences", () => {
   const lines = [];
   const add = (text) => { if (text) lines.push(...text.split("\n")); };
@@ -556,7 +573,7 @@ test("hover texts: short sentences", () => {
   for (const g of GROUPS) add(keyExchangeComponents(classifyGroup(g.firefox), "TLSv1.3")?.hint);
   assert.ok(lines.length > 40);
   for (const line of lines) {
-    assert.ok(line.length <= 140, `${line.length}: ${line}`);
+    assert.ok(line.length <= (line.startsWith("NIST") ? 160 : 140), `${line.length}: ${line}`);
     assert.match(line, /^[A-Z0-9].*\.$/, line);
   }
 });
@@ -664,4 +681,13 @@ test("HTTP version", () => {
   assert.deepEqual(http("HTTP/1.1 200 OK"), ["HTTP/1.1", `HTTP/1.1 over TLS on TCP (RFC 9112).\n${ALT_SVC}`]);
   assert.deepEqual(conn("HTTP/3.0 200 OK").slice(0, 2).map((r) => r.term), ["Protocol", "HTTP"]);
   for (const missing of [undefined, "", "HTTP/0.9 200 OK", "garbage"]) assert.equal(http(missing), undefined, String(missing));
+});
+
+// RSA key transport: NIST disallows new key establishment with RSA schemes
+// not conforming to SP 800-56B, such as PKCS #1 v1.5 key transport.
+test("RSA key transport: NIST line on the Group row", () => {
+  const v = buildView(tab([["main_frame", "https://a.example/", { state: "secure", protocolVersion: "TLSv1.2", cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256" }]]), "https://a.example/");
+  const group = v.page.sections.find((x) => x.title === "Key exchange").rows.find((r) => r.term === "Group");
+  assert.deepEqual([group.value, group.hint], ["None: RSA key transport uses no group",
+    "NIST new key establishment: disallowed for RSA key establishment not conforming to SP 800-56B, such as PKCS #1 v1.5 key transport."]);
 });

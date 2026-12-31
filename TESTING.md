@@ -61,10 +61,10 @@ The two summary lines under the headline. Hover each line for its reason, and th
 
 | URL | Requires | Expected |
 |---|---|---|
-| https://pq.cloudflareresearch.com/ | – | **Confidentiality:** `✓ Post-quantum: ML-KEM hybrid`. **Authentication** follows the signature scheme: `! Traditional: ECDSA P-256` for `ecdsa_secp256r1_sha256`, and then the signature's **Algorithm** hover text starts with the same reason; grey `Traditional: …` otherwise. |
+| https://pq.cloudflareresearch.com/ | – | **Confidentiality:** `✓ Post-quantum: ML-KEM hybrid`. **Components** hover text: `NIST: ML-KEM is acceptable for all uses.`, and no NIST line for X25519. **Authentication** follows the signature scheme: `! Traditional: ECDSA P-256` for `ecdsa_secp256r1_sha256`, and then the signature's **Algorithm** hover text starts with the same reason; grey `Traditional: …` otherwise. |
 | https://test.openquantumsafe.org:6024/ | certificate exception, `enable_mlkem1024` | **Confidentiality:** `✓ Post-quantum: ML-KEM`. **Authentication:** `✕ Certificate error overridden: not trusted`. |
 | https://tls-v1-2.badssl.com:1012/ | – | **Confidentiality:** `! Not post-quantum: …` with the group |
-| https://static-rsa.badssl.com/ | – | **Confidentiality:** `✕ No forward secrecy: RSA key transport`; **Group:** `None: RSA key transport uses no group`; **Forward secrecy:** `No`. **Authentication:** grey `Traditional: RSA … key transport`. |
+| https://static-rsa.badssl.com/ | – | **Confidentiality:** `✕ No forward secrecy: RSA key transport`; **Group:** `None: RSA key transport uses no group`, its hover text `NIST new key establishment: disallowed for RSA key establishment not conforming to SP 800-56B, such as PKCS #1 v1.5 key transport.`; **Forward secrecy:** `No`. **Authentication:** grey `Traditional: RSA … key transport`. |
 | https://tls-v1-0.badssl.com:1010/ | `enable-deprecated` | **Confidentiality:** `✕ Deprecated protocol: TLS 1.0`. **Authentication:** `✕ Deprecated signature: MD5 and SHA-1`, unless the server uses RSA key transport. |
 | http://http.badssl.com/ | – | Both lines `✕ None: plain HTTP` |
 | https://expired.badssl.com/ | certificate exception | **Authentication:** `✕ Certificate error overridden: expired or not yet valid`; the **Certificate** hover text gives the reason |
