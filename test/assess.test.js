@@ -350,7 +350,7 @@ test("certificate key strength lines", async () => {
 // RSA keys of 1024 to 2047 bits, which Firefox accepts only under a root
 // added to this computer: red, wherever they are in the chain.
 test("authentication: RSA keys under 2048 bits", () => {
-  const WEAK = "RSA keys under 2048 bits are below NIST's 112-bit minimum: disallowed for signature generation, legacy use for signature verification (NIST SP 800-131A Rev. 2). Firefox accepts them only under a root added to this computer.";
+  const WEAK = "RSA keys under 2048 bits have less than 112-bit security: NIST disallows them for signing and allows verifying only as legacy use (NIST Crypto Transitions). Firefox accepts them only under a root added to this computer.";
   const key = (role, bits) => ({ role, key: { type: "rsa", bits }, signature: "sha256WithRSAEncryption", subjectName: role, issuerName: null, selfIssued: false, builtInRoot: false, validity: null });
   const record = (signatureSchemeName, chainKeys, info = {}) => {
     const m = main({ ...TLS13, keaGroupName: "x25519", signatureSchemeName, ...info });
@@ -359,7 +359,7 @@ test("authentication: RSA keys under 2048 bits", () => {
   };
 
   const server = record("RSA-PSS-SHA256", [key("server", 1024), key("intermediate", 2048), key("root", 4096)]);
-  assert.deepEqual(authenticationOf(server), { level: "bad", value: "Deprecated key: RSA 1024 (Server)", hint: WEAK });
+  assert.deepEqual(authenticationOf(server), { level: "bad", value: "Disallowed key: RSA 1024 (Server)", hint: WEAK });
   assert.equal(signatureFinding(server), WEAK);
   const rows = chainKeyRows(server);
   assert.ok(rows[2].hint.startsWith(`${WEAK}\nRSA 1024: 80-bit classical security (NIST SP 800-57); not quantum-safe.\n`));
@@ -367,16 +367,16 @@ test("authentication: RSA keys under 2048 bits", () => {
 
   // Several keys: grouped by size, in chain order.
   const several = record("RSA-PSS-SHA256", [key("server", 1024), key("intermediate", 1024), key("root", 1536)]);
-  assert.equal(authenticationOf(several).value, "Deprecated keys: RSA 1024 (Server, Intermediate), RSA 1536 (Root)");
+  assert.equal(authenticationOf(several).value, "Disallowed keys: RSA 1024 (Server, Intermediate), RSA 1536 (Root)");
   // A CA key only: the handshake signature itself is not the reason.
   const ca = record("RSA-PSS-SHA256", [key("server", 2048), key("intermediate", 1024), key("root", 2048)]);
-  assert.equal(authenticationOf(ca).value, "Deprecated key: RSA 1024 (Intermediate)");
+  assert.equal(authenticationOf(ca).value, "Disallowed key: RSA 1024 (Intermediate)");
   assert.equal(signatureFinding(ca), null);
 
   // With a delegated credential the server's key does not sign the
   // handshake: the reason stays on the chain row and in the summary.
   const delegated = record("ECDSA-P256-SHA256", [key("server", 1024), key("root", 2048)], { usedDelegatedCredentials: true });
-  assert.equal(authenticationOf(delegated).value, "Deprecated key: RSA 1024 (Server)");
+  assert.equal(authenticationOf(delegated).value, "Disallowed key: RSA 1024 (Server)");
   assert.equal(signatureFinding(delegated), "NSA's post-quantum advisory asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories.\n"
     + "As an interim precaution, BSI recommends replacing elliptic curves with a 256-bit key length by curves of at least 384 bits.");
 
@@ -387,7 +387,7 @@ test("authentication: RSA keys under 2048 bits", () => {
 
   // RSA key transport: no handshake signature, but the key is still weak.
   const transport = record(null, [key("server", 1024), key("root", 2048)], { ...TLS12, cipherSuite: "TLS_RSA_WITH_AES_128_GCM_SHA256" });
-  assert.equal(authenticationOf(transport).value, "Deprecated key: RSA 1024 (Server)");
+  assert.equal(authenticationOf(transport).value, "Disallowed key: RSA 1024 (Server)");
   assert.equal(signatureFinding(transport), null);
 
   // An overridden certificate error comes first; 2048 bits is not weak.

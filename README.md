@@ -52,10 +52,10 @@ Only these two lines rate the connection. Hovering a line shows its reason, with
 |---|---|---|---|
 | ✓ green | Post-quantum | ML-KEM hybrid or pure ML-KEM | ML-DSA handshake signature, and every key in the certificate chain is ML-DSA |
 | no mark, grey | No known risk today, or not determined | Not determined | Traditional signature (ECDSA P-384 or P-521, RSA-PSS, RSA PKCS #1); ML-DSA signature with traditional keys in the chain; RSA key transport |
-| ! amber | A risk today | Any traditional key exchange, TLS 1.2 or 1.3; CBC with MAC-then-encrypt in TLS 1.2 (RFC 9325) | ECDSA signature with a P-256 key; an ECDSA P-256 CA key (intermediate or root) in the chain |
-| ✕ red | Broken or deprecated by a published standard | No HTTPS; TLS 1.0 or 1.1 (RFC 8996); RSA key transport, which has no forward secrecy | No HTTPS; certificate error overridden; SHA-1 signature (RFC 9155); MD5 and SHA-1 signature of TLS 1.0 and 1.1 (RFC 8996); an RSA key under 2048 bits anywhere in the chain (NIST SP 800-131A Rev. 2) |
+| ! amber | A risk today, including what NIST *deprecates* | Any traditional key exchange, TLS 1.2 or 1.3; CBC with MAC-then-encrypt in TLS 1.2 (RFC 9325) | ECDSA signature with a P-256 key; an ECDSA P-256 CA key (intermediate or root) in the chain |
+| ✕ red | Broken, or not to be used under a published standard: an IETF MUST NOT, or NIST *disallowed* | No HTTPS; TLS 1.0 or 1.1 (RFC 8996); RSA key transport, which has no forward secrecy | No HTTPS; certificate error overridden; SHA-1 signature (RFC 9155); MD5 and SHA-1 signature of TLS 1.0 and 1.1 (RFC 8996); an RSA key under 2048 bits anywhere in the chain (NIST: disallowed for signing) |
 
-A traditional key exchange is amber because traffic recorded today can be decrypted once a quantum computer exists. A traditional signature is grey because it can only be forged during a connection. ECDSA P-256 is amber because NSA's advisory of 2 December 2026 asks to flag elliptic curves other than P-384 and P-521 in cryptographic inventories, and BSI recommends, as an interim precaution, replacing elliptic curves with a 256-bit key length by curves of at least 384 bits: policy flags, not a known weakness. See [Ratings](DETAILS.md#ratings).
+A traditional key exchange is amber because traffic recorded today can be decrypted once a quantum computer exists. A traditional signature is grey because it can only be forged during a connection. ECDSA P-256 is amber because NIST deprecates elliptic curves smaller than 384 bits, including P-256, and recommends migrating off them now; BSI recommends, as an interim precaution, replacing elliptic curves with a 256-bit key length by curves of at least 384 bits. See [Ratings](DETAILS.md#ratings).
 
 ### Details
 
