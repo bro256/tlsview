@@ -53,7 +53,7 @@ test("confidentiality: broken or deprecated is bad", () => {
   assert.deepEqual(conf({ state: "insecure" }, "http://a.example/"), ["bad", "None: plain HTTP"]);
 });
 
-test("confidentiality: not determined, with the reason on hover", () => {
+test("confidentiality: not determined, with the reason in the explanation", () => {
   const notDetermined = (info, url) => confidentialityOf(main(info, url));
   const missing = notDetermined({ state: "insecure" }, "https://a.example/");
   assert.deepEqual([missing.level, missing.value], ["info", "Not determined"]);
@@ -89,7 +89,7 @@ test("authentication: certificate errors, RSA key transport, no TLS", () => {
   assert.deepEqual(auth({ state: "insecure" }, "https://a.example/"), ["info", "Not determined"]);
 });
 
-// The reasons the details give first on hover: a handshake signature that
+// The reasons the details' explanations give first: a handshake signature that
 // is a risk today, and an overridden certificate error.
 test("findings in the details", () => {
   const m = (info) => main({ ...TLS13, ...info });
@@ -111,7 +111,7 @@ test("findings in the details", () => {
 
 
 
-test("every hover text is one or two full sentences", () => {
+test("every explanation is one or two full sentences", () => {
   const infos = [
     { ...TLS13, keaGroupName: "mlkem768x25519", signatureSchemeName: "ECDSA-P256-SHA256" },
     { ...TLS13, keaGroupName: "mlkem1024", signatureSchemeName: "ML-DSA-65" },
@@ -143,7 +143,7 @@ const chained = (signatureSchemeName, names, builtIn = true, extra = {}) => main
 });
 
 test("authentication with the chain's keys: P-256 CA keys", () => {
-  // The verdict names the signature; the hover text says first why the
+  // The verdict names the signature; the explanation says first why the
   // line is amber, and where the P-256 CA key is.
   const p384 = authenticationOf(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"]));
   assert.deepEqual([p384.level, p384.value], ["warn", "Traditional: ECDSA P-384"]);
@@ -197,7 +197,7 @@ test("chain key rows", () => {
   ]);
   const rows = chainKeyRows(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"]));
   // The root's signature is not checked; the others are.
-  // Each hover text follows the row: the key's strength (a P-256 CA key's
+  // Each explanation follows the row: the key's strength (a P-256 CA key's
   // reason first), whether Firefox checked the signature, then the
   // certificate's names (all fixtures: subject "CN=x").
   const CA_P256 = "NIST deprecates elliptic curves smaller than 384 bits, including P-256, and some root programs have begun deprecating P-256 CA keys.\n"
@@ -235,7 +235,7 @@ test("chain key rows", () => {
     [{ term: "Chain", value: "Not determined: no verified chain", sub: true }]);
 });
 
-test("chain hover texts are one or two full sentences", () => {
+test("chain explanations are one or two full sentences", () => {
   const hints = [
     authenticationOf(chained("ECDSA-P384-SHA384", ["ec-p384", "ec-p256", "rsa-4096"])).hint,
     authenticationOf(chained("ML-DSA-65", ["ml-dsa-65", "ml-dsa-87"])).hint,
@@ -273,7 +273,7 @@ test("ECDSA curve: from the scheme in TLS 1.3, from the server key in TLS 1.2", 
 });
 
 // Record encryption is rated only in TLS 1.2. CBC is MAC-then-encrypt in
-// Firefox (NSS has no encrypt-then-MAC): named in the summary's hover text.
+// Firefox (NSS has no encrypt-then-MAC): named in the summary's explanation.
 const KEX = "Traffic recorded today could be decrypted by a future cryptographically relevant quantum computer (harvest now, decrypt later).";
 const RSA_KT = "Anyone who gets the server's RSA private key can decrypt recorded traffic, no quantum computer needed. Removed in TLS 1.3.";
 const CBC_ALSO = "The records also use CBC with MAC-then-encrypt, which RFC 9325 says SHOULD NOT be used.";
@@ -307,9 +307,9 @@ test("record encryption: not rated outside TLS 1.2", () => {
   assert.equal(CONFIDENTIALITY_HINT, "Can the traffic be decrypted, now or later? Rated by the TLS version, the key exchange and the record encryption.");
 });
 
-// Each chain row's hover text gives the validity period in UTC and the time
+// Each chain row's explanation gives the validity period in UTC and the time
 // left, in whole days, at the time the view is built.
-test("validity period on hover and in the report row", () => {
+test("validity period in the explanation and the report row", () => {
   const start = Date.UTC(2026, 10, 2, 10, 15, 43), end = Date.UTC(2027, 0, 31, 10, 15, 42);
   const at = (iso) => validityText({ start, end }, Date.parse(iso));
   assert.equal(at("2026-12-17T12:00:00Z"), "2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)");

@@ -16,6 +16,9 @@
   --note-bg: #eff6ff;
   --note-line: #3b82f6;
   --note-text: #1e3a8a;
+  /* The explanation behind an "i": raised above the popup. */
+  --pop-bg: #ffffff;
+  --pop-line: #d4d6db;
   color-scheme: light dark;
 }
 
@@ -36,6 +39,8 @@
     --warn-sym: #f59e0b;
     --bad-line: #ef4444;
     --info-line: #6b7280;
+    --pop-bg: #42414d;
+    --pop-line: #5b5a66;
   }
 }
 
@@ -137,8 +142,6 @@ h2 .count { text-transform: none; letter-spacing: 0; font-weight: 400; font-vari
 .assess-row:last-child { border-bottom-left-radius: 5px; }
 .assess-row + .assess-row { border-top: 1px solid var(--line); }
 .assess-row .sym { font-weight: 700; text-align: center; }
-/* Hover texts: a help cursor shows where there is one. */
-.assess-row, .assess-row .what, dd.has-hint { cursor: help; }
 .assess-row .what { font-weight: 600; }
 .assess-good { border-left-color: var(--good-line); }
 .assess-good .sym { color: var(--good-line); }
@@ -147,7 +150,6 @@ h2 .count { text-transform: none; letter-spacing: 0; font-weight: 400; font-vari
 .assess-bad { border-left-color: var(--bad-line); }
 .assess-bad .sym { color: var(--bad-line); }
 
-/* Short labels after values, e.g. "! 256-bit ECC". */
 /* Rows of the certificate chain, under Certificate. */
 dt.sub { padding-left: 14px; }
 
@@ -256,3 +258,62 @@ footer {
   color: var(--muted);
   background: var(--bg-soft);
 }
+
+/* The "i" after a value: opens its explanation. */
+.ci {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  padding: 0;
+  vertical-align: 1px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  appearance: none;
+  background: transparent;
+  color: var(--muted);
+  font: italic 600 9.5px/1 Georgia, "Times New Roman", serif;
+  opacity: 0.8;
+  cursor: pointer;
+}
+.ci:hover, .ci:focus-visible, .ci[aria-expanded="true"] {
+  border-color: var(--note-line);
+  color: var(--note-line);
+  opacity: 1;
+}
+.ci:focus-visible { outline: 2px solid var(--note-line); outline-offset: 1px; }
+
+/* The explanation. Placed by popup.js. It is inside the value it explains
+   and inherits from it, so the text styles are set again. */
+.pop {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 9px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--pop-line);
+  border-radius: 6px;
+  background: var(--pop-bg);
+  color: var(--text);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: start;
+  white-space: normal;
+}
+.pop p { margin: 0 0 3px; }
+.pop-block + .pop-block { margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--pop-line); }
+.pop h4 {
+  margin: 0 0 3px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pop-pairs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; margin: 0 0 3px; }
+.pop-pairs dt { color: var(--muted); }
+.pop-pairs dd { margin: 0; }

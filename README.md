@@ -46,7 +46,7 @@ The icon's tooltip shows the popup's headline, the key exchange and the cipher s
 
 ### Confidentiality and Authentication
 
-Only these two lines rate the connection. Hovering a line shows its reason, with its source.
+Only these two lines rate the connection. The **i** after a line opens its reason, with its source.
 
 | Mark | Meaning | Confidentiality (protocol, key exchange, record encryption) | Authentication (signature and certificate) |
 |---|---|---|---|
@@ -59,7 +59,7 @@ A traditional key exchange is amber because traffic recorded today can be decryp
 
 ### Details
 
-The details describe the connection, without ratings. Hovering a value explains it; where a value is a reason for the rating above, its hover text starts with that reason. All values: [Details, row by row](DETAILS.md#details-row-by-row).
+The details describe the connection, without ratings. The **i** after a value opens its explanation, grouped under headings such as Security, NIST transition status and Sizes; where a value is a reason for the rating above, its explanation starts with that reason. All values: [Details, row by row](DETAILS.md#details-row-by-row).
 
 | Section | Row | Shows |
 |---|---|---|
@@ -69,17 +69,17 @@ The details describe the connection, without ratings. Hovering a value explains 
 | | Encryption | Record encryption, e.g. `AES-128-GCM` or `AES-128-CBC + HMAC-SHA1` |
 | | AEAD | `Yes` for GCM, CCM and ChaCha20-Poly1305; `No` for CBC |
 | Key exchange | Group | IANA group name, e.g. `X25519MLKEM768` |
-| | Components or Algorithm | The parts, e.g. `X25519 + ML-KEM-768`; the hover gives each part's security, NIST transition status, specification and key share sizes |
+| | Components or Algorithm | The parts, e.g. `X25519 + ML-KEM-768`; its explanation gives each part's security, NIST transition status, specification and key share sizes |
 | | Forward secrecy | `Yes` for an ephemeral key exchange, `No` for RSA key transport |
 | Authentication | Signature scheme | IANA name of the handshake signature scheme, e.g. `ecdsa_secp384r1_sha384`; not the certificate's |
 | | Algorithm | Algorithm, key and hash of the handshake signature, e.g. `ECDSA, P-384, SHA-384` |
 | | Certificate | Firefox's verification result (TLSView does not verify certificates), with the root's name when it was added to this computer |
-| | Root, Intermediate, Server | The chain Firefox verified: each certificate's key and signature algorithm; the hover gives the key's strength, its NIST transition status, the names and the validity period |
+| | Root, Intermediate, Server | The chain Firefox verified: each certificate's key and signature algorithm; its explanation gives the key's strength, its NIST transition status, the names and the validity period |
 | | CT | Certificate Transparency status of the server certificate, as Firefox reports it |
 | Extensions and headers | ECH | Whether Encrypted Client Hello was used |
 | | HSTS | Whether HSTS applies, from the header or what Firefox already knew |
 
-Names follow the IANA TLS registries; where Firefox uses another name, the hover text and the report give it too.
+Names follow the IANA TLS registries; where Firefox uses another name, the explanation and the report give it too.
 
 ### TLS setups in this tab
 
@@ -95,7 +95,7 @@ Puts a plain-text report of what the popup shows on the clipboard, with the time
 
 ## Privacy
 
-TLSView collects and transmits no data. Each tab's record is kept in `storage.session`, which Firefox holds in memory and never writes to disk. Only origins are stored, with a response count: no paths, query strings or fragments, which can contain personal data or secrets such as session tokens. Of the page's certificate chain, only the key type, signature algorithm, subject and issuer common names and validity period of each certificate are kept, and the root's common name when the root was added to this computer. In a private PKI these names can identify your organisation or security software. The chain's names are shown only on hover and are left out of the copied report; the local root's name appears in the popup and the report, so check it before sharing a screenshot or report. The certificates themselves are not stored. A record is deleted when its tab closes, and all records when Firefox closes.
+TLSView collects and transmits no data. Each tab's record is kept in `storage.session`, which Firefox holds in memory and never writes to disk. Only origins are stored, with a response count: no paths, query strings or fragments, which can contain personal data or secrets such as session tokens. Of the page's certificate chain, only the key type, signature algorithm, subject and issuer common names and validity period of each certificate are kept, and the root's common name when the root was added to this computer. In a private PKI these names can identify your organisation or security software. The chain's names are shown only in the popup's explanations and are left out of the copied report; the local root's name appears in the popup and the report, so check it before sharing a screenshot or report. The certificates themselves are not stored. A record is deleted when its tab closes, and all records when Firefox closes.
 
 ## Known limitations
 

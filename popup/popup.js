@@ -1,5 +1,6 @@
 import { buildView, plural, countsLine } from "../lib/view.js";
 import { reportText } from "../lib/report.js";
+import { explanationBlocks } from "../lib/explain.js";
 
 // The popup shows the active tab's record, read from storage.session, where
 // background.js keeps it. It updates live while the page is still loading.
@@ -56,7 +57,7 @@ function keepNamesTogether(text) {
 // only signal: each level also has a symbol, and the text says the rest.
 const SYMBOL = { good: "\u2713", warn: "!", bad: "\u2715", info: "" };
 
-// Hover text of a details row, one part per line: what the value means and
+// Explanation of a details row, one part per line: what the value means and
 // Firefox's own name. Empty if none.
 function rowHint(row) {
   return [row.hint, row.firefox && `Firefox name: ${row.firefox}`]
@@ -65,33 +66,151 @@ function rowHint(row) {
 
 function renderDetails(section) {
   const rows = [];
+  const seen = new Map(); // rows per term so far, for the "i" buttons' keys
   for (const row of section.rows) {
+    const n = (seen.get(row.term) ?? 0) + 1;
+    seen.set(row.term, n);
     // Cipher suite names have no spaces; keep them on one line.
     const nowrap = row.term === "Cipher suite" ? { className: "nowrap" } : {};
     const dd = el("dd", nowrap, keepNamesTogether(row.value));
-    if (row.detail) dd.append(el("span", { className: "detail", text: row.detail }));
     const hint = rowHint(row);
-    if (hint) {
-      dd.title = hint;
-      dd.classList.add("has-hint");
-    }
+    if (hint) dd.append(...infoButton(`${section.title}/${row.term}/${n}`, row.term, explanationBlocks(hint)));
+    if (row.detail) dd.append(el("span", { className: "detail", text: row.detail }));
     // Rows of the certificate chain are indented under Certificate.
     rows.push(el("dt", { text: row.term, className: row.sub ? "sub" : "" }), dd);
   }
   return [el("h3", { text: section.title }), el("dl", {}, rows)];
 }
 
-// Confidentiality and Authentication, each with its level, explained on
-// hover.
+// Confidentiality and Authentication, each with its level; its "i" gives
+// the reason, then what the line rates.
 function renderSummary(summary) {
   if (!summary.length) return null;
-  return el("div", { className: "assess" }, summary.map((item) =>
-    el("div", { className: `assess-row assess-${item.level}`, title: item.hint }, [
+  return el("div", { className: "assess" }, summary.map((item) => {
+    const blocks = [...explanationBlocks(item.hint), { title: "What it rates", items: [{ text: item.titleHint }] }];
+    return el("div", { className: `assess-row assess-${item.level}` }, [
       el("span", { className: "sym", "aria-hidden": "true", text: SYMBOL[item.level] }),
-      el("span", { className: "what", title: item.titleHint, text: item.title }),
-      el("span", { className: "value" }, keepNamesTogether(item.value)),
-    ])));
+      el("span", { className: "what", text: item.title }),
+      el("span", { className: "value" }, [...keepNamesTogether(item.value), ...infoButton(`summary/${item.title}`, item.title, blocks)]),
+    ]);
+  }));
 }
+
+// The "i" button after a value and its explanation, a popover. It opens on
+// a click or with Enter or Space and stays open until clicked again,
+// Escape, or a click elsewhere; resting the pointer on the button opens it
+// too, until the pointer leaves both. One is open at a time. Manual
+// popovers, so the behaviour is the same in every browser.
+let popoverCount = 0;
+let current = null; // { button, pop, pinned } of the open explanation
+let pointerTimer = 0;
+const OPEN_DELAY = 350;
+const CLOSE_DELAY = 200;
+
+function infoButton(key, label, blocks) {
+  const id = `explanation-${++popoverCount}`;
+  const pop = el("div", { id, popover: "manual", className: "pop" }, blocks.map((block) =>
+    el("div", { className: "pop-block" }, [
+      block.title && el("h4", { text: block.title }),
+      ...renderItems(block.items),
+    ])));
+  const button = el("button", {
+    type: "button", className: "ci", text: "i", "data-info": key,
+    "aria-label": `About ${label}`, "aria-expanded": "false", "aria-controls": id,
+  });
+  button.addEventListener("click", () => {
+    if (current?.pop === pop && current.pinned) closeInfo();
+    else openInfo(button, pop, true);
+  });
+  button.addEventListener("mouseenter", () => {
+    clearTimeout(pointerTimer);
+    if (current?.pinned) return;
+    pointerTimer = setTimeout(() => openInfo(button, pop, false), OPEN_DELAY);
+  });
+  const leave = () => {
+    clearTimeout(pointerTimer);
+    if (current?.pop === pop && !current.pinned) pointerTimer = setTimeout(closeInfo, CLOSE_DELAY);
+  };
+  button.addEventListener("mouseleave", leave);
+  pop.addEventListener("mouseenter", () => clearTimeout(pointerTimer));
+  pop.addEventListener("mouseleave", leave);
+  return [button, pop];
+}
+
+// Items with a label as a two-column list, the others as paragraphs, in
+// their order.
+function renderItems(items) {
+  const out = [];
+  let pairs = null;
+  for (const item of items) {
+    if (item.label) {
+      if (!pairs) out.push(pairs = el("dl", { className: "pop-pairs" }));
+      pairs.append(el("dt", { text: item.label }), el("dd", {}, keepNamesTogether(item.text)));
+    } else {
+      pairs = null;
+      out.push(el("p", {}, keepNamesTogether(item.text)));
+    }
+  }
+  return out;
+}
+
+function openInfo(button, pop, pinned) {
+  clearTimeout(pointerTimer);
+  if (current && current.pop !== pop) closeInfo();
+  if (!current) {
+    pop.showPopover();
+    button.setAttribute("aria-expanded", "true");
+    current = { button, pop, pinned };
+    placeInfo();
+  } else if (pinned) {
+    current.pinned = true;
+  }
+}
+
+function closeInfo() {
+  clearTimeout(pointerTimer);
+  if (!current) return;
+  if (current.pop.matches(":popover-open")) current.pop.hidePopover();
+  current.button.setAttribute("aria-expanded", "false");
+  current = null;
+}
+
+// Under the button, or above it if there is more room there; a taller
+// explanation scrolls inside. Kept inside the popup window, left of its
+// scrollbar.
+function placeInfo() {
+  if (!current) return;
+  const { button, pop } = current;
+  const { clientWidth, clientHeight } = document.documentElement;
+  const b = button.getBoundingClientRect();
+  const width = Math.min(420, clientWidth - 16);
+  pop.style.width = `${width}px`;
+  pop.style.left = `${Math.max(8, Math.min(b.right + 8 - width, clientWidth - width - 8))}px`;
+  pop.style.maxHeight = "";
+  const height = pop.offsetHeight;
+  const below = clientHeight - b.bottom - 14;
+  const above = b.top - 14;
+  const under = height <= below || below >= above;
+  const room = Math.max(60, under ? below : above);
+  if (height > room) pop.style.maxHeight = `${room}px`;
+  pop.style.top = `${under ? b.bottom + 6 : b.top - 6 - Math.min(height, room)}px`;
+}
+
+document.addEventListener("pointerdown", (e) => {
+  if (current && !current.pop.contains(e.target) && !current.button.contains(e.target)) closeInfo();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !current) return;
+  const { button } = current;
+  closeInfo();
+  button.focus();
+});
+// The popover is fixed; its button moves when the popup scrolls or
+// resizes.
+addEventListener("scroll", (e) => {
+  if (current && !current.pop.contains(e.target)) placeInfo();
+}, { capture: true, passive: true });
+addEventListener("resize", placeInfo);
 
 function renderPage(page) {
   return el("section", {}, [
@@ -163,6 +282,11 @@ function renderSetup(setup) {
   return el("li", { "data-key": setup.key }, [details]);
 }
 
+// The "i" button with this key, or null.
+function infoButtonFor(key) {
+  return [...content.querySelectorAll("button[data-info]")].find((b) => b.dataset.info === key) ?? null;
+}
+
 // The setup row with this key, or null.
 function setupRow(key) {
   return [...content.querySelectorAll("li[data-key]")].find((li) => li.dataset.key === key) ?? null;
@@ -203,13 +327,21 @@ function renderView(view) {
 
   originEl.textContent = view.origin ?? "";
   if (view.status !== "ok") {
+    closeInfo();
     renderMessage(view.message, view.hint);
     return;
   }
-  // Keyboard focus on a setup is put back after the list is rebuilt.
+  // Keyboard focus on a setup or an "i" button, and an open explanation, are
+  // put back after the content is rebuilt.
   const focusedKey = document.activeElement?.closest?.("li[data-key]")?.dataset.key;
+  const focusedInfo = document.activeElement?.dataset?.info;
+  const reopen = current && { key: current.button.dataset.info, pinned: current.pinned };
+  closeInfo();
   renderOk(view);
   if (focusedKey) setupRow(focusedKey)?.querySelector("summary")?.focus();
+  if (focusedInfo) infoButtonFor(focusedInfo)?.focus();
+  const again = reopen && infoButtonFor(reopen.key);
+  if (again) openInfo(again, document.getElementById(again.getAttribute("aria-controls")), reopen.pinned);
 }
 
 function renderOk(view) {

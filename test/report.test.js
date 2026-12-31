@@ -105,8 +105,9 @@ test("report lists notes", () => {
   assert.match(text, /^Notes:\n {2}- The certificate chains to a root added to this computer/m);
 });
 
-// Certificate names are shown on hover only: in a private PKI they can
-// identify the organisation, so the report leaves them out.
+// Certificate names are shown in the popup's explanations only: in a
+// private PKI they can identify the organisation, so the report leaves them
+// out.
 test("report: chain without certificate names", () => {
   const certs = JSON.parse(readFileSync(new URL("./fixtures/certs.json", import.meta.url), "utf8"));
   const der = (name) => [...Buffer.from(certs[name], "base64")];
@@ -136,7 +137,7 @@ test("report: CBC", () => {
 });
 
 
-// The validity period and time left follow each certificate, as on hover.
+// The validity period and time left follow each certificate, as in the explanation.
 test("report: validity of the chain's certificates", () => {
   const certs = JSON.parse(readFileSync(new URL("./fixtures/certs.json", import.meta.url), "utf8"));
   const der = (name) => [...Buffer.from(certs[name], "base64")];

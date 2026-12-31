@@ -73,7 +73,7 @@ test("registry entries are consistent", () => {
     assert.equal(g.classical !== null, g.mode !== "pq", g.name + ": classical component");
     assert.equal(g.pq !== null, g.mode !== "classical", g.name + ": pq component");
     if (g.pq) assert.ok([1, 3, 5].includes(g.pq.nistCategory), g.name);
-    // Facts for the hover text exist for every component, and every ML-KEM
+    // Facts for the explanation exist for every component, and every ML-KEM
     // hybrid says which part comes first.
     if (g.classical) assert.ok(TRADITIONAL[g.classical], g.name + ": traditional facts");
     if (g.pq) assert.ok(ML_KEM[g.pq.alg], g.name + ": ML-KEM sizes");

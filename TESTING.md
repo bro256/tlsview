@@ -1,6 +1,6 @@
 # Manual tests
 
-Checks in Firefox that unit tests cannot cover. For each row, open the URL, then check the toolbar icon, its tooltip and the popup.
+Checks in Firefox that unit tests cannot cover. For each row, open the URL, then check the toolbar icon, its tooltip and the popup. A value's explanation is what its **i** button opens; a term in bold before quoted text, such as **Signing** `disallowed.`, is a term and its text there.
 
 Third-party test servers can change their configuration at any time. A different result there is not necessarily a bug: compare with what the popup reports.
 
@@ -48,38 +48,38 @@ Shown for the page itself, not rated.
 
 | Check | Expected |
 |---|---|
-| Open https://hsts.badssl.com/ (a test page that sends `Strict-Transport-Security`) | **HSTS:** `Yes`, with the duration from `max-age` in days and `includes subdomains` if the header has `includeSubDomains`. The hover text starts with the header as sent; compare it with the response headers in the Network panel (F12). |
+| Open https://hsts.badssl.com/ (a test page that sends `Strict-Transport-Security`) | **HSTS:** `Yes`, with the duration from `max-age` in days and `includes subdomains` if the header has `includeSubDomains`. The explanation starts with the header as sent; compare it with the response headers in the Network panel (F12). |
 | Open https://preloaded-hsts.badssl.com/ (on Firefox's built-in HSTS preload list) | **HSTS:** `Yes, known to Firefox`, or the duration from the header if the page also sends one |
 | Open an https page whose response headers (F12 → Network) have no `Strict-Transport-Security` | **HSTS:** `No`, or `Yes, known to Firefox` if Firefox already knows the site |
-| Open https://crypto.cloudflare.com/cdn-cgi/trace | **ECH** agrees with the page: `Used` when it shows `sni=encrypted`, `Not used` when it shows `sni=plaintext`. The hover text explains each. |
+| Open https://crypto.cloudflare.com/cdn-cgi/trace | **ECH** agrees with the page: `Used` when it shows `sni=encrypted`, `Not used` when it shows `sni=plaintext`. The explanation explains each. |
 
 Firefox gets a site's ECH key from its DNS HTTPS record. Without DNS over HTTPS, whether that record can be read depends on the operating system and DNS server; on Windows 10, Firefox does not query it from the system DNS. If ECH is never used, turn on DNS over HTTPS (Settings → Privacy & Security), restart Firefox and retry.
 
 ## Confidentiality and Authentication
 
-The two summary lines under the headline. Hover each line for its reason, and the words Confidentiality and Authentication for what they mean.
+The two summary lines under the headline. Open each line's **i** for its reason, then **What it rates**.
 
 | URL | Requires | Expected |
 |---|---|---|
-| https://pq.cloudflareresearch.com/ | – | **Confidentiality:** `✓ Post-quantum: ML-KEM hybrid`. **Components** hover text: `NIST: ML-KEM is acceptable for all uses.`, and no NIST line for X25519. **Authentication** follows the signature scheme: `! Traditional: ECDSA P-256` for `ecdsa_secp256r1_sha256`, and then the signature's **Algorithm** hover text starts with the same reason; grey `Traditional: …` otherwise. |
+| https://pq.cloudflareresearch.com/ | – | **Confidentiality:** `✓ Post-quantum: ML-KEM hybrid`. **Components** explanation: under **NIST transition status**, `ML-KEM is acceptable for all uses.`, and no line for X25519. **Authentication** follows the signature scheme: `! Traditional: ECDSA P-256` for `ecdsa_secp256r1_sha256`, and then the signature's **Algorithm** explanation starts with the same reason; grey `Traditional: …` otherwise. |
 | https://test.openquantumsafe.org:6024/ | certificate exception, `enable_mlkem1024` | **Confidentiality:** `✓ Post-quantum: ML-KEM`. **Authentication:** `✕ Certificate error overridden: not trusted`. |
 | https://tls-v1-2.badssl.com:1012/ | – | **Confidentiality:** `! Not post-quantum: …` with the group |
-| https://static-rsa.badssl.com/ | – | **Confidentiality:** `✕ No forward secrecy: RSA key transport`; **Group:** `None: RSA key transport uses no group`, its hover text `NIST new key establishment: disallowed for RSA key establishment not conforming to SP 800-56B, such as PKCS #1 v1.5 key transport.`; **Forward secrecy:** `No`. **Authentication:** grey `Traditional: RSA … key transport`. |
+| https://static-rsa.badssl.com/ | – | **Confidentiality:** `✕ No forward secrecy: RSA key transport`; **Group:** `None: RSA key transport uses no group`, its explanation under **NIST transition status**: **New key establishment** `disallowed for RSA key establishment not conforming to SP 800-56B, such as PKCS #1 v1.5 key transport.`; **Forward secrecy:** `No`. **Authentication:** grey `Traditional: RSA … key transport`. |
 | https://tls-v1-0.badssl.com:1010/ | `enable-deprecated` | **Confidentiality:** `✕ Deprecated protocol: TLS 1.0`. **Authentication:** `✕ Deprecated signature: MD5 and SHA-1`, unless the server uses RSA key transport. |
 | http://http.badssl.com/ | – | Both lines `✕ None: plain HTTP` |
-| https://expired.badssl.com/ | certificate exception | **Authentication:** `✕ Certificate error overridden: expired or not yet valid`; the **Certificate** hover text gives the reason |
+| https://expired.badssl.com/ | certificate exception | **Authentication:** `✕ Certificate error overridden: expired or not yet valid`; the **Certificate** explanation gives the reason |
 
 ### Chain
 
 | Check | Expected |
 |---|---|
-| Any public https site | **Root**, **Intermediate**(s) and **Server**, in that order and indented under **Certificate**, each with its key type and, on a second line, `signed with …`; the root ends in `, built into Firefox`. Compare with the certificate viewer (padlock → Connection secure → More information → View Certificate), which shows each certificate's public key algorithm and size or curve, and its signature algorithm. Hover each: the hover text starts with the key's strength, e.g. `RSA 4096: estimated 152-bit classical security (NIST SP 800-56B); not quantum-safe.`; then the root says its signature is not checked, the others that Firefox checked it; then `Subject CN:` and `Issuer CN:`, matching the viewer's names (the root's issuer is marked `self-issued`). **Copy report** has no certificate names. |
-| Any public https site, hover **Server**, **Intermediate** and **Root** | After the names: `Valid: … to … UTC (expires in N days)`, matching Not Before and Not After in the certificate viewer (which may show local time). N is whole days left when the popup opens. **Copy report** ends each certificate's line with `; valid …`. |
-| A site whose chain has an ECDSA P-256 intermediate | The intermediate's hover text starts with the P-256 reason. **Authentication:** amber `! Traditional: …` naming the signature; its hover text starts with `Marked amber for the P-256 CA key in the chain (Intermediate).` |
-| A site with a certificate from your own CA (test profile with its root imported) whose server or intermediate key is RSA 1024 | **Authentication:** `✕ Disallowed key: RSA 1024 (Server)` (or the role of the weak key); the row's hover text starts with the NIST SP 800-131A reason, then `RSA 1024: 80-bit classical security (NIST SP 800-57); not quantum-safe.` For a weak server key, the signature's **Algorithm** hover starts with the same reason. A key under 1024 bits: Firefox refuses the connection. |
-| A site with a certificate from your own CA (test profile with its root imported, see "Root added to this computer") and a P-256 CA key | The same hover text and amber **Authentication**, as for a public chain. Root ends in `, added to this computer`. |
-| A site that uses delegated credentials (RFC 9345) | **Signature scheme** hover text: `Signed with a delegated credential (RFC 9345): a short-lived key signed by the certificate's key.` The scheme can differ from the **Server** key type, e.g. an ECDSA scheme with an RSA server key. Other sites: no such line. |
-| https://ecc256.badssl.com/ | **Server:** `EC P-256`; its hover text has `NIST signing: deprecated through December 31, 2027; disallowed from January 1, 2028.` and the matching verifying line. **Authentication:** `! Traditional: ECDSA P-256`, its hover text starting with `NIST deprecates elliptic curves smaller than 384 bits, including P-256` |
+| Any public https site | **Root**, **Intermediate**(s) and **Server**, in that order and indented under **Certificate**, each with its key type and, on a second line, `signed with …`; the root ends in `, built into Firefox`. Compare with the certificate viewer (padlock → Connection secure → More information → View Certificate), which shows each certificate's public key algorithm and size or curve, and its signature algorithm. Open each **i**: **Security** gives the key's strength, e.g. `RSA 4096: estimated 152-bit classical security (NIST SP 800-56B); not quantum-safe.`; under **Certificate**, the root says its signature is not checked, the others that Firefox checked it; then **Subject CN** and **Issuer CN**, matching the viewer's names (the root's issuer is marked `self-issued`). **Copy report** has no certificate names. |
+| Any public https site, open the **i** of **Server**, **Intermediate** and **Root** | After the names: **Valid** `… to … UTC (expires in N days)`, matching Not Before and Not After in the certificate viewer (which may show local time). N is whole days left when the popup opens. **Copy report** ends each certificate's line with `; valid …`. |
+| A site whose chain has an ECDSA P-256 intermediate | The intermediate's explanation starts with the P-256 reason. **Authentication:** amber `! Traditional: …` naming the signature; its explanation starts with `Marked amber for the P-256 CA key in the chain (Intermediate).` |
+| A site with a certificate from your own CA (test profile with its root imported) whose server or intermediate key is RSA 1024 | **Authentication:** `✕ Disallowed key: RSA 1024 (Server)` (or the role of the weak key); the row's explanation starts with `RSA keys under 2048 bits have less than 112-bit security, and NIST disallows them for signing.`, then, under **Security**, `RSA 1024: 80-bit classical security (NIST SP 800-57); not quantum-safe.` For a weak server key, the signature's **Algorithm** explanation starts with the same reason. A key under 1024 bits: Firefox refuses the connection. |
+| A site with a certificate from your own CA (test profile with its root imported, see "Root added to this computer") and a P-256 CA key | The same explanation and amber **Authentication**, as for a public chain. Root ends in `, added to this computer`. |
+| A site that uses delegated credentials (RFC 9345) | **Signature scheme** explanation: `Signed with a delegated credential (RFC 9345): a short-lived key signed by the certificate's key.` The scheme can differ from the **Server** key type, e.g. an ECDSA scheme with an RSA server key. Other sites: no such line. |
+| https://ecc256.badssl.com/ | **Server:** `EC P-256`; its explanation has, under **NIST transition status**, **Signing** `deprecated through December 31, 2027; disallowed from January 1, 2028.` and the matching **Verifying** line. **Authentication:** `! Traditional: ECDSA P-256`, its explanation starting with `NIST deprecates elliptic curves smaller than 384 bits, including P-256` |
 | https://ecc384.badssl.com/ | **Server:** `EC P-384`. **Authentication:** grey `Traditional: ECDSA P-384`, also when the connection is TLS 1.2 and the signature scheme is `ecdsa_secp256r1_sha256`. **Algorithm:** `ECDSA, P-384` and the scheme's hash. |
 | https://expired.badssl.com/ (certificate exception) | `Chain: Not determined: no verified chain` |
 
@@ -91,7 +91,7 @@ Firefox shows a warning page for these sites. Choose **Advanced → Accept the R
 
 | Check | Expected |
 |---|---|
-| Open https://expired.badssl.com/ | Icon with the corner mark. **Certificate:** `Error overridden: expired or not yet valid`; its hover text says the server is not verified. **CT:** `Not checked`. The same reason in the warning and the tooltip. |
+| Open https://expired.badssl.com/ | Icon with the corner mark. **Certificate:** `Error overridden: expired or not yet valid`; its explanation says the server is not verified. **CT:** `Not checked`. The same reason in the warning and the tooltip. |
 | Open https://wrong.host.badssl.com/ | As above, with `not valid for this host name` |
 | Open https://self-signed.badssl.com/ | As above, with `not trusted` |
 | Open any https site without an exception | **Certificate:** `Verified by Firefox`; no certificate warning. **CT:** `Compliant`, after the chain; the same line in **Copy report** |
@@ -117,11 +117,11 @@ Remove the imported root and delete the test profile afterwards.
 
 | Check | Expected |
 |---|---|
-| Open https://cbc.badssl.com/ (offers only CBC cipher suites, TLS 1.1 and 1.2) | **Encryption:** a CBC cipher with HMAC, e.g. `AES-256-CBC + HMAC-SHA1`; **AEAD:** `No`, its hover text ending with RFC 9325's recommendation. **Confidentiality:** amber; its hover text ends with `The records also use CBC with MAC-then-encrypt, which RFC 9325 says SHOULD NOT be used.` |
-| Open https://static-rsa.badssl.com/ and check its cipher suite | With a `TLS_RSA_WITH_AES_*_CBC_SHA` suite: **AEAD:** `No`, and the same last line in the **Confidentiality** hover text. With a GCM suite: **AEAD:** `Yes`. |
+| Open https://cbc.badssl.com/ (offers only CBC cipher suites, TLS 1.1 and 1.2) | **Encryption:** a CBC cipher with HMAC, e.g. `AES-256-CBC + HMAC-SHA1`; **AEAD:** `No`, its explanation ending with RFC 9325's recommendation. **Confidentiality:** amber; its explanation ends with `The records also use CBC with MAC-then-encrypt, which RFC 9325 says SHOULD NOT be used.` |
+| Open https://static-rsa.badssl.com/ and check its cipher suite | With a `TLS_RSA_WITH_AES_*_CBC_SHA` suite: **AEAD:** `No`, and the same last line in the **Confidentiality** explanation. With a GCM suite: **AEAD:** `Yes`. |
 | Open any TLS 1.3 site | **Encryption:** `AES-128-GCM`, `AES-256-GCM` or `ChaCha20-Poly1305`; **AEAD:** `Yes` |
-| https://tls-v1-2.badssl.com:1012/ | **Forward secrecy:** `Yes`; its hover text ends with the session ticket line (`Before TLS 1.3, a session ticket holds the session secret …`). On a TLS 1.3 site the line is absent. |
-| https://tls-v1-0.badssl.com:1010/ with `enable-deprecated` | **AEAD:** `No`; its hover text has no RFC 9325 line, as TLS 1.0 has only CBC suites |
+| https://tls-v1-2.badssl.com:1012/ | **Forward secrecy:** `Yes`; its explanation ends with the session ticket line (`Before TLS 1.3, a session ticket holds the session secret …`). On a TLS 1.3 site the line is absent. |
+| https://tls-v1-0.badssl.com:1010/ with `enable-deprecated` | **AEAD:** `No`; its explanation has no RFC 9325 line, as TLS 1.0 has only CBC suites |
 
 ## Connections Firefox reuses or reports differently
 
@@ -129,7 +129,7 @@ The Network panel (F12 → Network) shows the protocol of each response in the *
 
 | Check | How | Expected |
 |---|---|---|
-| HTTP/3 | Open https://cloudflare.com/, then reload: Firefox may use HTTP/2 first and switch to HTTP/3 once the server advertises it. Check that the page's Protocol is `HTTP/3`. | The page's level and group as over HTTP/2, e.g. green `PQ` with X25519MLKEM768. Not `?`. **HTTP:** `HTTP/3 (QUIC)`, the same as the Network panel; before the switch `HTTP/2`, its hover text ending with the Alt-Svc line. |
+| HTTP/3 | Open https://cloudflare.com/, then reload: Firefox may use HTTP/2 first and switch to HTTP/3 once the server advertises it. Check that the page's Protocol is `HTTP/3`. | The page's level and group as over HTTP/2, e.g. green `PQ` with X25519MLKEM768. Not `?`. **HTTP:** `HTTP/3 (QUIC)`, the same as the Network panel; before the switch `HTTP/2`, its explanation ending with the Alt-Svc line. |
 | TLS 1.3 resumption | Open a TLS 1.3 site, close the tab, wait more than 115 seconds (`network.http.keep-alive.timeout`) so the connection closes, then open the site again in a new tab. Firefox resumes the session with a stored ticket. | Same level and group as the first visit. Firefox resumes TLS 1.3 only with a new key exchange (`psk_dhe_ke`), so a group is reported. |
 | TLS 1.2 resumption | As above, with https://tls-v1-2.badssl.com:1012/ | `1.2` icon. **Group** may show `not reported` on the resumed connection; **Forward secrecy** stays `Yes` (from the cipher suite). |
 | Responses from cache | Open a site, then open it again in a new tab without Ctrl+F5. | Setups show `from cache` counts with the same levels as on the first visit. |
@@ -147,7 +147,9 @@ Report the result of each check, including when a group is `not reported`, so RE
 
 ## Behaviour
 
-- **Hover texts:** on https://www.firefox.com/, hover each value in the details. **Protocol**, **Cipher suite**, **AEAD** and **Forward secrecy** explain themselves. **Group** and **Signature scheme** show only the IANA name, and their hover text ends with Firefox's name (`Firefox name: mlkem768x25519`, `Firefox name: ECDSA-P256-SHA256`). A value that is a reason for the summary's rating says so first: hover the signature's **Algorithm** on a P-256 site. On https://tls-v1-2.badssl.com:1012/, the **Cipher suite** hover shows the key exchange, authentication, record protection and key derivation on four lines. **Copy report** still shows Firefox's names in brackets. The row after **Group** is **Components** (`X25519 + ML-KEM-768`); its hover names both parts, ML-KEM-768 first in the key shares (client 1216 bytes, server 1120) and in the 64-byte shared secret. On a traditional site it is **Algorithm** (`ECDHE, X25519`). Under **Authentication**, **Algorithm** shows the signature's algorithm, key and hash, such as `ECDSA, P-256, SHA-256` or `RSASSA-PSS, RSA 2048, SHA-256`; its hover gives the standard and the classical security strength, and for RSA-PSS the salt length.
+- **Explanations:** on https://www.firefox.com/, open the **i** of each value in the details. **Protocol**, **Cipher suite**, **AEAD** and **Forward secrecy** explain themselves. **Group** and **Signature scheme** show only the IANA name, and their explanation ends with **Firefox name** (`mlkem768x25519`, `ECDSA-P256-SHA256`). A value that is a reason for the summary's rating says so first: open the signature's **Algorithm** on a P-256 site. On https://tls-v1-2.badssl.com:1012/, the **Cipher suite** explanation shows **Key exchange**, **Authentication**, **Record protection** and **Key derivation**, each with its text. **Copy report** still shows Firefox's names in brackets. The row after **Group** is **Components** (`X25519 + ML-KEM-768`); its explanation names both parts, and under **Sizes** ML-KEM-768 comes first in the key shares (client 1216 bytes, server 1120) and in the 64-byte shared secret. On a traditional site it is **Algorithm** (`ECDHE, X25519`). Under **Authentication**, **Algorithm** shows the signature's algorithm, key and hash, such as `ECDSA, P-256, SHA-256` or `RSASSA-PSS, RSA 2048, SHA-256`; its explanation gives the standard, the classical security strength under **Security**, and for RSA-PSS the salt length.
+
+- **Info buttons:** no value or summary line shows a native tooltip or a help cursor. A click on an **i** opens its explanation, under or above it, inside the popup; a second click, **Escape** or a click elsewhere closes it, and **Escape** puts the focus back on the **i**. With the keyboard, **Tab** reaches each **i**, and **Enter** or **Space** opens it. Resting the pointer on an **i** opens it after a moment; moving onto the explanation keeps it open, and leaving both closes it. After a click it stays open when the pointer leaves. Opening another **i** closes the first. A long explanation, such as a chain row's near the bottom, scrolls inside, and scrolling the popup moves it with its **i**. While the page keeps loading, an open explanation stays open. Check in light and dark mode.
 
 - **Access to all sites:** in `about:addons`, click TLSView, open the **Permissions and data** tab (**Permissions** in some versions) and turn off **Access your data for all websites**. Click the TLSView icon: the popup asks for access. Click **Allow access to all sites**: the popup closes, and Firefox's prompt is visible and works (it may ignore clicks for about a second). Click **Allow**, reload the page and open the popup: it shows the TLS details. Repeat and click **Deny** instead: the popup asks again.
 

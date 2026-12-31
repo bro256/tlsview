@@ -70,7 +70,7 @@ test("page section for a hybrid post-quantum page", () => {
   ]);
   assert.equal(v.page.summary[0].titleHint, assess.CONFIDENTIALITY_HINT);
   // Only the summary rates; a P-256 signature's reason starts the
-  // Algorithm row's hover text.
+  // Algorithm row's explanation.
   assert.ok(v.page.sections.every((x) => Object.keys(x).join() === "title,rows"));
   const signatureAlgorithmRow = v.page.sections.find((x) => x.title === "Authentication").rows.find((r) => r.term === "Algorithm");
   assert.ok(signatureAlgorithmRow.hint.startsWith(`${v.page.summary[1].hint}\n`));
@@ -207,7 +207,7 @@ test("HSTS row", () => {
   }
 });
 
-test("ECH row: hover text", () => {
+test("ECH row: explanation", () => {
   const hintOf = (usedEch) => buildView(tab([["main_frame", "https://a.example/", { ...TRAD13, usedEch }]]), "https://a.example/")
     .page.sections.flatMap((x) => x.rows).find((r) => r.term === "ECH").hint;
   assert.match(hintOf(true), /^The server name was sent encrypted \(RFC 9849\)/);
@@ -238,8 +238,8 @@ test("RSA key transport: key exchange row", () => {
 });
 
 // The details describe; reasons that are not in a value come first in its
-// hover text.
-test("findings in the details: hover texts", () => {
+// explanation.
+test("findings in the details: explanations", () => {
   const view = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/").page;
   const legacy = view({ state: "secure", protocolVersion: "TLSv1", cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA", keaGroupName: "P256", signatureSchemeName: "RSA-PKCS1-SHA1MD5" });
   const signatureAlgorithmRow = legacy.sections.find((x) => x.title === "Authentication").rows.find((r) => r.term === "Algorithm");
@@ -366,10 +366,10 @@ test("origins are listed most responses first", () => {
 });
 
 // The Algorithm row of the Authentication section: algorithm, key, hash,
-// with the hover text. Checked against FIPS 186-5, RFC 8017, RFC 9846
+// with the explanation. Checked against FIPS 186-5, RFC 8017, RFC 9846
 // (Section 4.2.3), FIPS 204 (Tables 1 and 2) and NIST SP 800-56B Rev. 2
 // (Table 4).
-test("signature algorithm: value and hover text", () => {
+test("signature algorithm: value and explanation", () => {
   const server = (key) => ({ chainKeys: [{ role: "server", key }] });
   const alg = (info) => signatureAlgorithm({ ...info });
 
@@ -424,8 +424,8 @@ test("signature algorithm: value and hover text", () => {
   assert.equal(alg({ ...TRAD13, signatureSchemeName: null }), null);
 });
 
-// Hover texts and Firefox's names of the details rows.
-test("rows: hover texts and Firefox's names", () => {
+// Explanations and Firefox's names of the details rows.
+test("rows: explanations and Firefox's names", () => {
   const rowsOf = (info) => buildView(tab([["main_frame", "https://a.example/", info]]), "https://a.example/")
     .page.sections.flatMap((x) => x.rows);
   const get = (info, term) => rowsOf(info).find((r) => r.term === term);
@@ -470,7 +470,7 @@ test("rows: hover texts and Firefox's names", () => {
   assert.equal(get(rsa, "Forward secrecy").hint, "Anyone who later gets the server's RSA private key can decrypt recorded traffic.");
   assert.equal(get(NO_GROUP, "Forward secrecy").hint, undefined);
 
-  // Every hover text is made of full sentences.
+  // Every explanation is made of full sentences.
   for (const info of [PQT, TLS12, rsa]) {
     for (const r of rowsOf(info).filter((x) => x.hint)) {
       for (const line of r.hint.split("\n")) assert.match(line, /^[A-Z0-9].*\.$/, line);
@@ -478,11 +478,11 @@ test("rows: hover texts and Firefox's names", () => {
   }
 });
 
-// The Components or Algorithm row's hover text, with the numbers checked
+// The Components or Algorithm row's explanation, with the numbers checked
 // against their sources: RFC 10024 (hybrid key shares and shared secrets),
 // draft-ietf-tls-mlkem and FIPS 203, Table 3 (ML-KEM sizes), NIST SP 800-57
 // Part 1, Table 2, and RFC 7748 (classical security strengths).
-test("key exchange components: hover text", () => {
+test("key exchange components: explanation", () => {
   const hint = (keaGroupName, protocolVersion = "TLSv1.3") => buildView(
     tab([["main_frame", "https://a.example/", { ...TLS13, protocolVersion, keaGroupName }]]), "https://a.example/",
   ).page.sections.find((x) => x.title === "Key exchange").rows[1].hint;
@@ -555,9 +555,9 @@ test("key exchange components: hover text", () => {
   }
 });
 
-// Hover texts stay short: at most 140 characters per line, each a sentence.
+// Explanations stay short: at most 140 characters per line, each a sentence.
 // NIST's status lines keep NIST's own wording and dates: at most 160.
-test("hover texts: short sentences", () => {
+test("explanations: short sentences", () => {
   const lines = [];
   const add = (text) => { if (text) lines.push(...text.split("\n")); };
   const infos = [PQT, PURE, TRAD13, TLS12, NO_GROUP,
@@ -580,7 +580,7 @@ test("hover texts: short sentences", () => {
 
 // The RFC 9325 line is only for TLS 1.2, the one version with a choice;
 // TLS 1.0 and 1.1 have only CBC, a reason RFC 8996 gives.
-test("AEAD hover text: CBC in TLS 1.2 and earlier", () => {
+test("AEAD explanation: CBC in TLS 1.2 and earlier", () => {
   const aead = (info) => rowOf(buildView(tab([["main_frame", "https://a.example/", { ...TLS12, ...info }]]), "https://a.example/"), "AEAD").hint;
   assert.match(aead({ cipherSuite: "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA" }), /\nRFC 9325 \(BCP 195\)/);
   const LEGACY = "CBC with HMAC, MAC-then-encrypt: led to attacks such as Lucky Thirteen. Not in TLS 1.3.\n"
@@ -604,7 +604,7 @@ test("key exchange reference by TLS version", () => {
   assert.equal(first("FF 2048", "TLSv1.3"), "Traditional: DHE key agreement (RFC 7919).");
 });
 
-test("ECH hover text", () => {
+test("ECH explanation", () => {
   const ech = (usedEch) => buildView(tab([["main_frame", "https://a.example/", { ...TRAD13, usedEch }]]), "https://a.example/")
     .page.sections.flatMap((x) => x.rows).find((r) => r.term === "ECH").hint;
   assert.equal(ech(true), "The server name was sent encrypted (RFC 9849); the visible ClientHello carries the public name from the ECH configuration instead.");
@@ -656,7 +656,7 @@ test("certificate transparency", () => {
     `${CT}Firefox checks it only for a verified chain.`]);
   assert.deepEqual(ct({ certificateTransparencyStatus: "not_applicable" }), ["Not checked",
     `${CT}Firefox skips it when CT is turned off or its built-in list of logs has expired.`]);
-  // After the chain, not indented; the Certificate hover is unchanged.
+  // After the chain, not indented; the Certificate explanation is unchanged.
   const rows = auth(local);
   assert.deepEqual(rows.slice(-2).map((r) => [r.term, r.sub ?? false]), [["Chain", true], ["CT", false]]);
   assert.equal(rows.find((r) => r.term === "Certificate").hint, undefined);

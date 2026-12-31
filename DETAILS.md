@@ -17,9 +17,9 @@ A level is set by the TLS version and the key exchange only. For the corner mark
 
 ### Only the summary rates
 
-Only **Confidentiality** and **Authentication** rate the connection, with a mark and a colour; the details describe it, without ratings. Each summary line's hover text gives its reason in one or two sentences, with its source. When the colour comes from something other than the line's value, such as a P-256 CA key under a P-384 signature, the reason for the colour comes first.
+Only **Confidentiality** and **Authentication** rate the connection, with a mark and a colour; the details describe it, without ratings. Each summary line's explanation (its **i** button) gives its reason in one or two sentences, with its source, then what the line rates. When the colour comes from something other than the line's value, such as a P-256 CA key under a P-384 signature, the reason for the colour comes first.
 
-Where a value in the details is a reason for the summary's rating but does not say so itself, its hover text starts with the reason: the handshake signature's **Algorithm** (an ECDSA P-256 key, SHA-1, or MD5 and SHA-1), **Certificate** after an overridden error, a **Root** or **Intermediate** with an ECDSA P-256 key, and any certificate with an RSA key under 2048 bits.
+Where a value in the details is a reason for the summary's rating but does not say so itself, its explanation starts with the reason: the handshake signature's **Algorithm** (an ECDSA P-256 key, SHA-1, or MD5 and SHA-1), **Certificate** after an overridden error, a **Root** or **Intermediate** with an ECDSA P-256 key, and any certificate with an RSA key under 2048 bits.
 
 ### Key exchange amber, signature grey
 
@@ -29,7 +29,7 @@ Traffic recorded today can be decrypted once a quantum computer exists, so a tra
 
 ECDSA P-256 is amber because NIST deprecates it. Its Crypto Transitions page (last updated December 30, 2026) says: "elliptic-curve cryptography on curves smaller than 384 bits, including P-256 and Ed25519, is deprecated. NIST recommends migrating off these curves now." After December 31, 2027 those curves are disallowed, except legacy use: verifying signatures and recomputing keys for information that is already protected. NIST gives as its reasons continued progress toward a cryptanalytically relevant quantum computer and recently disclosed cryptanalytic advances that affect traditional public-key algorithms. The US government's follow-up statement of December 30, 2026 (ODNI, ONCD, NSA, CISA and NIST) names P-256 among the algorithms to move to post-quantum cryptography on an accelerated timeline, and NSA's advisory *Immediate Actions to Push Toward Post-Quantum* (2 December 2026) asks to flag "elliptic curves other than P-384 or P-521 for ECDH or ECDSA, EdDSA" in cryptographic inventories. BSI recommends, as an interim precaution, that "elliptische Kurven mit einer Schlüssellänge von 256 Bit" be replaced by curves with a key length of at least 384 bits (update of 18 December 2026 to its notice on AI models and cryptography). Its recommendation names no specific curve; P-256 appears in the notice only in its items on Google Trust Services' intermediates and on Windows. BSI adds that the cryptanalysis results behind it are not yet scientifically validated, that it sees no acute threat, and that longer keys cannot replace the move to post-quantum cryptography. NIST defines *deprecated* as "May still be used in the specified manner but may present some level of security risk. Relying parties must carefully assess this risk.", so P-256 is amber, not red; a release moves it to red when NIST disallows it. P-256 has 128-bit classical security (NIST SP 800-57). CNSA 1.0 alone would not single it out, as it also excludes RSA under 3072 bits (RFC 9151), which stays grey.
 
-A P-256 CA key (intermediate or root) is amber for the same reason, and because whoever derives a CA's private key from its public key can issue certificates that chain to it. That risk does not depend on who runs the CA, so a P-256 CA key under a root added to this computer, such as an enterprise PKI, is amber too. Chrome, Edge, Firefox and Apple have announced that from 15 March 2027 they stop trusting P-256 CA keys in publicly trusted chains: Chrome for chains to a root in the Chrome Root Store, not in locally trusted private PKIs; Apple for CA certificates in the Apple Root Program; Firefox for publicly trusted chains; Edge's announcement does not mention locally added roots. A P-256 key in the server certificate is not affected (see [References](#references)). The hover texts leave out dates and vendor names, so they do not go out of date.
+A P-256 CA key (intermediate or root) is amber for the same reason, and because whoever derives a CA's private key from its public key can issue certificates that chain to it. That risk does not depend on who runs the CA, so a P-256 CA key under a root added to this computer, such as an enterprise PKI, is amber too. Chrome, Edge, Firefox and Apple have announced that from 15 March 2027 they stop trusting P-256 CA keys in publicly trusted chains: Chrome for chains to a root in the Chrome Root Store, not in locally trusted private PKIs; Apple for CA certificates in the Apple Root Program; Firefox for publicly trusted chains; Edge's announcement does not mention locally added roots. A P-256 key in the server certificate is not affected (see [References](#references)). The explanations name no root program and no date for this, so they do not go out of date.
 
 ### Red
 
@@ -39,13 +39,15 @@ An RSA key under 2048 bits anywhere in the chain is red, shown as `Disallowed ke
 
 ### Record encryption
 
-Record encryption is rated only in TLS 1.2: TLS 1.0 and 1.1 have only CBC suites and are red as a whole, and TLS 1.3 allows only AEAD. RFC 9325 (BCP 195) says a CBC suite SHOULD NOT be used unless encrypt-then-MAC (RFC 7366) is negotiated, and NSS, Firefox's TLS library, does not implement it. A correct constant-time implementation has no known practical attack, but the risk depends on the server's implementation, which TLSView cannot see. Every TLS 1.2 connection is already amber or red for its key exchange, so CBC adds a line to the Confidentiality hover text, not a colour.
+Record encryption is rated only in TLS 1.2: TLS 1.0 and 1.1 have only CBC suites and are red as a whole, and TLS 1.3 allows only AEAD. RFC 9325 (BCP 195) says a CBC suite SHOULD NOT be used unless encrypt-then-MAC (RFC 7366) is negotiated, and NSS, Firefox's TLS library, does not implement it. A correct constant-time implementation has no known practical attack, but the risk depends on the server's implementation, which TLSView cannot see. Every TLS 1.2 connection is already amber or red for its key exchange, so CBC adds a line to the Confidentiality explanation, not a colour.
 
 Firefox offers 3DES only with RSA key transport and only when deprecated TLS versions are enabled, so a 3DES connection is already red for its key exchange or its protocol and has no rule of its own.
 
 ## Details, row by row
 
-Hovering a value explains it, one part per line: what it means and Firefox's own name for it when that differs from the IANA name.
+The **i** after a value opens its explanation. It starts with what the value means and, where the value is a reason for the summary's rating, that reason. Then, under headings and only where they apply: **Security** (strength against classical computers, or the NIST security category), **NIST transition status**, **Sizes**, **Certificate** (whether Firefox checked the signature, the names and the validity period) and **Firefox name**, when it differs from the IANA name.
+
+A click, Enter or Space opens it until a second click, Escape or a click elsewhere; resting the pointer on the **i** opens it until the pointer leaves the **i** and the explanation. One explanation is open at a time.
 
 ### Connection
 
@@ -53,20 +55,20 @@ Hovering a value explains it, one part per line: what it means and Firefox's own
 
 **HTTP.** The HTTP version of the page's response, from the status line Firefox gives extensions (`HTTP/3.0 200 OK`): `HTTP/3 (QUIC)`, `HTTP/2`, `HTTP/1.1` or `HTTP/1.0`. Not rated, and not shown when Firefox reports no version.
 - HTTP/3 runs over QUIC (RFC 9114), a transport on UDP (RFC 9000). QUIC carries the TLS 1.3 handshake in its own frames and protects its packets with keys derived from it, instead of the TLS record layer (RFC 9001). Firefox reports the same security info for a QUIC connection as for TCP, so the other rows apply unchanged.
-- A site can offer HTTP/3 in an Alt-Svc header (RFC 7838) or a DNS HTTPS record (RFC 9460), so Firefox may use HTTP/2 on a first visit and HTTP/3 on later connections; the hover text of HTTP/2 and HTTP/1.1 says so.
+- A site can offer HTTP/3 in an Alt-Svc header (RFC 7838) or a DNS HTTPS record (RFC 9460), so Firefox may use HTTP/2 on a first visit and HTTP/3 on later connections; the explanation of HTTP/2 and HTTP/1.1 says so.
 - A response from cache shows the version of the connection that originally fetched it.
 
-**Cipher suite.** As reported by Firefox, e.g. `TLS_AES_128_GCM_SHA256`. The hover text names its parts: in TLS 1.3 the AEAD and the HKDF hash only; in TLS 1.2 and earlier also the key exchange, the authentication and the key derivation (the PRF, built from HMAC).
+**Cipher suite.** As reported by Firefox, e.g. `TLS_AES_128_GCM_SHA256`. The explanation names its parts: in TLS 1.3 the AEAD and the HKDF hash only; in TLS 1.2 and earlier also the key exchange, the authentication and the key derivation (the PRF, built from HMAC).
 
 **Encryption.** Record encryption from the cipher suite: `AES-128-GCM`, `ChaCha20-Poly1305`, or for CBC suites the cipher and HMAC, e.g. `AES-128-CBC + HMAC-SHA1`.
 
-**AEAD.** `Yes` for GCM, CCM and ChaCha20-Poly1305; `No` for CBC. NSS does not implement encrypt-then-MAC (RFC 7366), so CBC suites always use MAC-then-encrypt. In TLS 1.2, the only version with a choice, the hover text adds RFC 9325's recommendation against it.
+**AEAD.** `Yes` for GCM, CCM and ChaCha20-Poly1305; `No` for CBC. NSS does not implement encrypt-then-MAC (RFC 7366), so CBC suites always use MAC-then-encrypt. In TLS 1.2, the only version with a choice, the explanation adds RFC 9325's recommendation against it.
 
 ### Key exchange
 
-**Group.** IANA group name, with Firefox's name in the hover text and the report if different; `None: RSA key transport uses no group` for `TLS_RSA_WITH_*` cipher suites, its hover text with NIST's status for that key exchange (see [NIST transition status](#nist-transition-status)).
+**Group.** IANA group name, with Firefox's name in the explanation and the report if different; `None: RSA key transport uses no group` for `TLS_RSA_WITH_*` cipher suites, its explanation with NIST's status for that key exchange (see [NIST transition status](#nist-transition-status)).
 
-**Components or Algorithm.** **Components** for a PQ/T hybrid, e.g. `X25519 + ML-KEM-768`; **Algorithm** otherwise, e.g. `ECDHE, X25519` or `ML-KEM-1024`. The hover text gives:
+**Components or Algorithm.** **Components** for a PQ/T hybrid, e.g. `X25519 + ML-KEM-768`; **Algorithm** otherwise, e.g. `ECDHE, X25519` or `ML-KEM-1024`. The explanation gives:
 - the mechanism of each part: key agreement or key encapsulation;
 - its security: the NIST security category for ML-KEM (FIPS 203); the security strength against classical computers for ECDHE and DHE, from NIST SP 800-57 Part 1, or RFC 7748 for X25519;
 - the specification: for ECDHE, RFC 9846 in TLS 1.3, which obsoletes RFC 8422, the specification for TLS 1.2 and earlier (IANA still lists RFC 8422);
@@ -76,29 +78,29 @@ Hovering a value explains it, one part per line: what it means and Firefox's own
 **Forward secrecy.**
 - `Yes` for an ephemeral key exchange: ECDHE or DHE cipher suites in TLS 1.2 and earlier, and every TLS 1.3 connection Firefox makes. TLS 1.3 also allows PSK-only resumption (`psk_ke`) without forward secrecy, but Firefox resumes sessions only with `psk_dhe_ke`.
 - `No` for RSA key transport.
-- Before TLS 1.3, the hover text adds that a session ticket (RFC 5077, on by default in Firefox) holds the session's secret encrypted under a server key and is sent unencrypted, so if that key leaks, the session can be decrypted; RFC 9325, section 3.4, asks servers to rotate it. TLSView cannot see whether a ticket was issued.
+- Before TLS 1.3, the explanation adds that a session ticket (RFC 5077, on by default in Firefox) holds the session's secret encrypted under a server key and is sent unencrypted, so if that key leaks, the session can be decrypted; RFC 9325, section 3.4, asks servers to rotate it. TLSView cannot see whether a ticket was issued.
 
 ### Authentication
 
-**Signature scheme.** The scheme the server used for the handshake signature (CertificateVerify in TLS 1.3, ServerKeyExchange in TLS 1.2): IANA name, with Firefox's name in the hover text and the report. Not the certificate's key or its CA signature.
+**Signature scheme.** The scheme the server used for the handshake signature (CertificateVerify in TLS 1.3, ServerKeyExchange in TLS 1.2): IANA name, with Firefox's name in the explanation and the report. Not the certificate's key or its CA signature.
 - `None` for RSA key transport, which has no handshake signature.
 - A resumed session has no new signature; Firefox reports the scheme of the original handshake.
 - In TLS 1.3 an ECDSA scheme also fixes the curve (`ecdsa_secp256r1_sha256` means P-256). In TLS 1.2 it names only the hash: the same EC key can sign with SHA-256, SHA-384 or SHA-512, so `ecdsa_secp256r1_sha256` can come from a P-384 key. TLSView then takes the curve from the server key, and says `Traditional: ECDSA` when that is not known.
-- With a delegated credential (RFC 9345, TLS 1.3 only, on by default in Firefox), the hover text says the handshake was signed with the credential's short-lived key, which the certificate's key signed, so the scheme describes that key, not the **Server** key. Firefox accepts no RSA delegated credential.
+- With a delegated credential (RFC 9345, TLS 1.3 only, on by default in Firefox), the explanation says the handshake was signed with the credential's short-lived key, which the certificate's key signed, so the scheme describes that key, not the **Server** key. Firefox accepts no RSA delegated credential.
 
-**Algorithm.** Algorithm, key and hash of the handshake signature, e.g. `ECDSA, P-384, SHA-384`, `RSASSA-PSS, RSA 2048, SHA-256` or `ML-DSA-65`. The key comes from the scheme for ECDSA in TLS 1.3, otherwise from the server's certificate when Firefox reports it. The hover text gives the standard (FIPS 186-5, RFC 8017, FIPS 204), the RSA-PSS parameters (MGF1 and a salt as long as the hash, RFC 9846), and the security: the strength against classical computers for ECDSA and RSA (NIST SP 800-57 Part 1, NIST SP 800-56B Rev. 2), the NIST security category and sizes for ML-DSA. Then the key's [NIST transition status](#nist-transition-status), and for a SHA-1 signature also SHA-1's: `NIST SHA-1 signing: disallowed.` and `NIST SHA-1 verifying: legacy use.` Firefox offers no `rsa_pss_pss` scheme, so its RSA-PSS signatures always use a plain RSA key (`rsae`).
+**Algorithm.** Algorithm, key and hash of the handshake signature, e.g. `ECDSA, P-384, SHA-384`, `RSASSA-PSS, RSA 2048, SHA-256` or `ML-DSA-65`. The key comes from the scheme for ECDSA in TLS 1.3, otherwise from the server's certificate when Firefox reports it. The explanation gives the standard (FIPS 186-5, RFC 8017, FIPS 204), the RSA-PSS parameters (MGF1 and a salt as long as the hash, RFC 9846), and the security: the strength against classical computers for ECDSA and RSA (NIST SP 800-57 Part 1, NIST SP 800-56B Rev. 2), the NIST security category and sizes for ML-DSA. Then the key's [NIST transition status](#nist-transition-status), and for a SHA-1 signature also SHA-1's: **SHA-1 signing** `disallowed.` and **SHA-1 verifying** `legacy use.` Firefox offers no `rsa_pss_pss` scheme, so its RSA-PSS signatures always use a plain RSA key (`rsae`).
 
 **Certificate.** Firefox's verification result, not TLSView's: `Verified by Firefox`, or the error that was overridden with an exception (not trusted, not valid for this host name, expired or not yet valid). When the chain ends in a root added to this computer rather than one built into Firefox, the root's common name is added, e.g. `Verified by Firefox, through a root added to this computer: Contoso Root CA`.
 
 **Root, Intermediate, Server.** The chain Firefox verified, indented under Certificate, root first, as certificate viewers show a hierarchy. `Chain: Not determined` after an overridden certificate error, when Firefox reports no verified chain.
 - Each row shows the certificate's public key, `EC P-256`, `EC P-384`, `EC P-521`, `RSA 2048` (with its size), `Ed25519`, `Ed448` or `ML-DSA-44/65/87`, and on a second line the algorithm it was signed with, e.g. `signed with ecdsa-with-SHA384`, `signed with RSASSA-PSS with SHA-256` or `signed with ML-DSA-65`. Both are read from the certificate (SubjectPublicKeyInfo and signatureAlgorithm, RFC 5280; for RSASSA-PSS the hash comes from its parameters, SHA-1 when absent, RFC 4055). The root also says whether it is built into Firefox.
-- The hover text, in this order:
+- The explanation, in this order:
   1. for a P-256 CA key or an RSA key under 2048 bits, the reason it changes **Authentication**;
   2. the key's classical security strength, e.g. `RSA 2048: estimated 112-bit classical security (NIST SP 800-56B)` or `P-384: 192-bit classical security (NIST SP 800-57)`, or its NIST security category for ML-DSA (FIPS 204);
-  3. its [NIST transition status](#nist-transition-status), e.g. `NIST signing: deprecated through December 31, 2027; disallowed from January 1, 2028.`;
+  3. its [NIST transition status](#nist-transition-status), e.g. **Signing** `deprecated through December 31, 2027; disallowed from January 1, 2028.`;
   4. whether Firefox checked the certificate's signature. The root's is shown too, but Firefox does not check it: a root is a trust anchor, trusted as stored (RFC 5280, section 6.1), so a root signed with SHA-1 is not a weakness;
-  5. the subject and issuer common names, e.g. `Subject CN: R11`, `Issuer CN: ISRG Root X1`; a root whose issuer is its own subject is marked `self-issued` (RFC 5280, section 3.2);
-  6. the validity period (notBefore to notAfter, RFC 5280, section 4.1.2.5) in UTC, as Firefox reports it, with the time left in whole days when the popup opens, e.g. `Valid: 2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)`. The copied report gives it after each certificate.
+  5. the subject and issuer common names, e.g. **Subject CN** `R11`, **Issuer CN** `ISRG Root X1`; a root whose issuer is its own subject is marked `self-issued` (RFC 5280, section 3.2);
+  6. the validity period (notBefore to notAfter, RFC 5280, section 4.1.2.5) in UTC, as Firefox reports it, with the time left in whole days when the popup opens, e.g. **Valid** `2026-11-02 10:15:43 to 2027-01-31 10:15:42 UTC (expires in 44 days)`. The copied report gives it after each certificate.
 
 **CT.** Certificate Transparency (RFC 6962) for the server certificate, as Firefox reports it. Shown after the chain and not indented, so it stays visible when there is no chain; not shown when Firefox reports no status. Firefox checks no SCTs for intermediates or roots.
 - `Compliant`: the certificate came with signed timestamps (SCTs) from enough distinct logs and at least two log operators.
@@ -114,7 +116,7 @@ Hovering a value explains it, one part per line: what it means and Firefox's own
 - Values: `Yes, 365 days, includes subdomains`, `Yes, known to Firefox`, `No: turned off by the site (max-age=0)`, `No: the header is invalid`, or `No`.
 - Firefox ignores the header after an overridden certificate error and for a host that is an IP address (RFC 6797, sections 8.1 and 8.1.1), and the row says so.
 - `max-age=0` removes the host's HSTS state even when it is preloaded, though a parent domain's `includeSubDomains` can still cover it.
-- The hover text gives the header as sent and what it does: for its duration, Firefox loads the host only over HTTPS and allows no certificate exceptions (RFC 6797, section 8.4). `preload` only asks to join browsers' preload lists.
+- The explanation gives the header as sent and what it does: for its duration, Firefox loads the host only over HTTPS and allows no certificate exceptions (RFC 6797, section 8.4). `preload` only asks to join browsers' preload lists.
 
 ## NIST transition status
 
@@ -137,13 +139,13 @@ Key exchange shows NIST's status for *new key establishment*, the only use that 
 | ML-KEM, alone or in a hybrid | acceptable for all uses |
 | RSA key transport (`TLS_RSA_WITH_*`) | disallowed, as RSA key establishment not conforming to SP 800-56B: NIST names PKCS #1 v1.5 key transport, which TLS uses, as the common case |
 
-For a component whose new key establishment is disallowed, NIST adds that "the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme"; the SecP256r1MLKEM768 hover text says so. X25519 and a DHE group with a custom prime get no line: NIST's tables do not name X25519, and a custom prime may or may not be a safe-prime group.
+For a component whose new key establishment is disallowed, NIST adds that "the scheme can still be one input to an approved composite (hybrid) key-establishment technique, such as one that combines it with ML-KEM, as long as another input comes from an approved key-establishment scheme"; the SecP256r1MLKEM768 explanation says so. X25519 and a DHE group with a custom prime get no line: NIST's tables do not name X25519, and a custom prime may or may not be a safe-prime group.
 
 NIST notes that after signature generation with a quantum-vulnerable algorithm is disallowed, "the algorithm can still be one component of a dual signature, as long as at least one other component algorithm is approved for signature generation." NIST's statuses are US federal guidance. The lines are fixed text, not computed from the date: a release updates them when NIST changes its timeline.
 
 ## Key exchange groups and names
 
-TLSView names algorithms as the IANA TLS registries do, since those are the identifiers the TLS specifications use. Where Firefox reports a different name, the hover text ends with it, e.g. `Firefox name: mlkem768x25519`, and Copy report shows it in brackets: `X25519MLKEM768 (Firefox name: mlkem768x25519)`.
+TLSView names algorithms as the IANA TLS registries do, since those are the identifiers the TLS specifications use. Where Firefox reports a different name, the explanation ends with it under **Firefox name**, e.g. `mlkem768x25519`, and Copy report shows it in brackets: `X25519MLKEM768 (Firefox name: mlkem768x25519)`.
 
 | Item | IANA registry | IANA name | Firefox name |
 |---|---|---|---|
